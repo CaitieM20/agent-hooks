@@ -19,7 +19,8 @@ alone, run `pnpm exec tsp compile conformance/draft`.
 
 Interceptor `return` values are complete response envelopes (`verdict` plus
 optional `extensions`), validated against the generated hook response schema
-selected by `at`. Approval `resolve.verdict` values reference the allow/deny
-definitions in the generated `ApprovalResolution.json`; transforms are not
-approval verdicts. These references use the actual draft spec schemas, not
-copies of their contracts.
+selected by `at`. A `return_invalid: true` marker instead requires an invalid
+response. Approval `resolve.verdict` values reference the allow/deny definitions
+in the generated `ApprovalResolution.json`; `verdict_invalid: true` requires a
+verdict outside both shapes. These references use the actual draft spec schemas,
+not copies of their contracts.
