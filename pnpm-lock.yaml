@@ -323,6 +323,15 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  sdk/csharp:
+    devDependencies:
+      '@agent-hooks/emitter-csharp':
+        specifier: workspace:*
+        version: link:../../emitters/csharp
+      '@typespec/compiler':
+        specifier: 'catalog:'
+        version: 1.18.0(@types/node@26.6.6)
+
   sdk/typescript:
     devDependencies:
       '@napi-rs/cli':
@@ -346,9 +355,6 @@ importers:
 
   spec/draft:
     devDependencies:
-      '@agent-hooks/emitter-csharp':
-        specifier: workspace:*
-        version: link:../../emitters/csharp
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.6)

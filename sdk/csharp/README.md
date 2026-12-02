@@ -190,6 +190,11 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
-`src/AgentHooks.Contracts/Generated/` and the embedded JSON Schemas are produced
-by `pnpm generate` from `spec/draft` (emitter in `emitters/csharp/`); never edit
-them by hand. CI checks drift with `git diff --exit-code` after generating.
+Run `pnpm generate:sdk:csharp` from the repository root to regenerate
+`src/AgentHooks.Contracts/Generated/Draft/` from `spec/draft`, using the
+SDK-owned `tspconfig.yaml` and the emitter in `emitters/csharp/`. Never edit
+generated contracts by hand. Regenerate when updating the SDK implementation,
+not with every spec change. Required .NET CI builds and tests the committed
+contracts without generation; there is no C# draft-sync warning or drift gate.
+Embedded JSON Schemas still come from `spec/draft/schema/generated/`,
+regenerated separately by `pnpm generate:spec`. `pnpm generate` runs both.

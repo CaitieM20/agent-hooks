@@ -64,6 +64,8 @@ leaves 0.1 alone. SDK draft support is experimental and may lag the
 latest draft. The `drift` check enforces generated spec schemas and
 released SDK mirrors, but preserves SDK draft copies and reports their
 drift as advisory until matching SDK implementation changes are ready.
+C# draft contracts are SDK-owned and regenerated with `pnpm generate:sdk:csharp`
+when its implementation catches up, with no CI sync check.
 Prose links cite the released text, `spec/0.1/`, and
 the draft for what 0.1 does not define.
 

@@ -1,8 +1,8 @@
 name: schema-drift
 
 # Checks:
-# - spec-draft-generated-schema-check: regenerate every draft output (pnpm generate: the
-#   JSON Schemas and every language emitter's output), then fail on drift.
+# - spec-draft-generated-schema-check: regenerate spec-owned draft JSON Schemas,
+#   then fail on spec drift. C# contracts are generated independently by the SDK.
 # - python-released-schema-mirror: refresh released Python schema mirrors, then fail on drift.
 # - python-ctk-vector-mirror: refresh the Python CTK vector mirror, then fail on drift.
 # - python-draft-schema-mirror: report experimental draft mirror drift as a warning.
@@ -24,10 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - name: Regenerate every draft output
-        run: pnpm generate
+      - name: Test scoped drift detection
+        run: node --test scripts/test-check-for-changed-files.js
+      - name: Regenerate draft specification schemas
+        run: pnpm generate:spec
       - name: Check for changed files
-        run: pnpm check-for-changed-files
+        run: pnpm check-for-changed-files spec/draft/schema/generated
 
   python-released-schema-mirror:
     runs-on: ubuntu-latest
@@ -49,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Regenerate draft outputs for comparison
-        run: pnpm generate
+        run: pnpm generate:spec
       - name: Report experimental draft mirror drift
         run: python3 sdk/python/scripts/check-draft-schema-mirror.py
 

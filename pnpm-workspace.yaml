@@ -4,6 +4,7 @@ packages:
   - spec/draft
   - spec/scripts
   - sdk/typescript
+  - sdk/csharp
 
 # Versions shared by the private workspace packages, referenced as "catalog:".
 # sdk/typescript keeps its own: npm pack and npm publish do not resolve catalogs.

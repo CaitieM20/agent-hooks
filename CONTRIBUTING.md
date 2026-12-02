@@ -23,7 +23,8 @@
   the schema source under `spec/draft/schema/src/`, then regenerate the
   JSON under `spec/draft/schema/generated/` (see [Schema source](#schema-source));
   the `drift` check requires generated spec schemas and released SDK
-  copies to match their sources. SDK draft-copy drift is advisory.
+  copies to match their sources. C# draft contracts are generated independently
+  when the SDK catches up; no C# draft-sync check runs in CI.
   Released folders such as `spec/0.1/`
   are immutable; see [spec/README.md](spec/README.md).
 - **The SDKs support 0.1 and the draft side by side.**
@@ -119,11 +120,11 @@ differs from the generated text.
   through native property defaults (`property?: Type = value`), not runtime
   default insertion.
 - `spec/draft/main.tsp` and `spec/draft/tspconfig.yaml` are the single
-  compilation entry point for every draft output: the native JSON Schema
-  emitter and any language emitter under `emitters/`
-  ([emitters/README.md](emitters/README.md)). `spec/draft` is a private
-  workspace package, `@agent-hooks/spec-draft`, that depends on every
-  emitter; `pnpm generate` runs its `build` script after the emitters'.
+  compilation entry point for spec-owned JSON Schemas. `spec/draft` is a private
+  workspace package, `@agent-hooks/spec-draft`; `pnpm generate:spec` runs its
+  `build` script without language emitters. The SDK owns C# generation in
+  `sdk/csharp/tspconfig.yaml`, consuming the same TypeSpec entry point through
+  `pnpm generate:sdk:csharp` ([emitters/README.md](emitters/README.md)).
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
@@ -136,8 +137,10 @@ differs from the generated text.
 ```bash
 pnpm install
 pnpm build                    # build every workspace package in dependency order (needs Rust for sdk/typescript)
-pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
-pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
+pnpm generate:spec            # regenerate only draft specification schemas
+pnpm generate:sdk:csharp      # rebuild the C# emitter and regenerate committed draft contracts
+pnpm generate                 # run both generators for local convenience
+pnpm check-for-changed-files spec/draft/schema/generated  # required spec drift gate
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
 ```
 
@@ -145,7 +148,10 @@ Every generated folder is rebuilt from scratch, so output for a removed type
 disappears: each language emitter empties its own output folder, and the
 `spec/draft` build clears `spec/draft/schema/generated/` (the JSON Schema
 emitter never deletes) before compiling. The `drift` job runs
-`pnpm generate && pnpm check-for-changed-files`, which checks every draft output.
+`pnpm generate:spec && pnpm check-for-changed-files spec/draft/schema/generated`,
+which checks only spec-owned draft output. Required .NET jobs build and test
+committed C# contracts without regeneration. Released schema and mirror checks
+remain strict; SDK draft contracts may lag until the SDK implementation catches up.
 
 After a change, regenerate. The Python mirror holds one folder per
 supported specification version (`sdk/python/python/agent_hooks/schema/0.1/`

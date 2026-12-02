@@ -5,17 +5,18 @@
 
 import { spawnSync } from "node:child_process";
 
-const status = spawnSync("git", ["status", "--porcelain"], { encoding: "utf-8" });
+const paths = process.argv.slice(2);
+const status = spawnSync("git", ["status", "--porcelain", "--", ...paths], { encoding: "utf-8" });
 if (status.error) throw status.error;
 if (status.stderr) console.error(status.stderr);
 if (status.status !== 0) process.exit(status.status ?? 1);
 
 if (status.stdout) {
   console.log(status.stdout);
-  spawnSync("git", ["--no-pager", "diff"], { stdio: "inherit" });
+  spawnSync("git", ["--no-pager", "diff", "--", ...paths], { stdio: "inherit" });
   console.error(
     "ERROR: Files above were changed during the build but not included in the change. " +
-      "Run pnpm generate and commit the result.",
+      "Run the owning generator (pnpm generate:spec or pnpm generate:sdk:csharp) and commit the result.",
   );
   process.exit(1);
 }

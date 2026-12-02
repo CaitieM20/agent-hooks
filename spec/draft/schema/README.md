@@ -8,8 +8,8 @@ the normative artifact; do not edit generated JSON by hand. Frozen
 `src/main.tsp` imports the sources, whose public roots use `@jsonSchema`.
 `@baseUri` in `common.tsp` defines the draft identity base,
 and source summaries supply titles. `spec/draft/main.tsp` and
-`spec/draft/tspconfig.yaml` compile this source once for every draft output,
-including the native `@typespec/json-schema` emitter that writes
+`spec/draft/tspconfig.yaml` compile this source for spec-owned JSON Schemas,
+using the native `@typespec/json-schema` emitter that writes
 `generated/`. One compilation emits all public roots:
 
 - `AgentContext.json` describes the context union.
@@ -44,20 +44,20 @@ Use Node.js 22 or later. From the repository root:
 
 ```bash
 pnpm install
-pnpm generate
+pnpm generate:spec
 node spec/scripts/check-schema-examples.mjs
 pnpm run check:schema:equivalence --old <git-ref>
 pnpm run check:schema:equivalence --old <git-ref> --structural-diff
 ```
 
-`pnpm generate` builds every package under `emitters/`, then the `build`
-script of `spec/draft/package.json`: it clears `generated/` (the JSON Schema
+`pnpm generate:spec` runs the `build` script of `spec/draft/package.json`:
+it clears `generated/` (the JSON Schema
 emitter never deletes stale files), then runs the native CLI, `tsp compile .`;
 nothing parses or transforms emitted JSON.
 `tsp compile spec/X.Y --emit @typespec/json-schema` regenerates a released
-TypeSpec bundle. The `drift` check runs `pnpm generate`, then
-`pnpm check-for-changed-files`, which fails if the working tree has any
-changes. Legacy 0.1 artifacts stay committed and are
+TypeSpec bundle. The `drift` check runs `pnpm generate:spec`, then
+`pnpm check-for-changed-files spec/draft/schema/generated`, which fails on
+spec-owned output changes, including untracked files. Legacy 0.1 artifacts stay committed and are
 not regenerated; that bundle has no `main.tsp` to compile.
 Equivalence checks map old and native public roots for comparison and include
 the draft's actual examples among their mutation seeds.
@@ -79,13 +79,14 @@ drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-sourc
 
 `spec/draft/main.tsp` imports this source and drives the experimental,
 Rust-independent `sdk/csharp/src/AgentHooks.Contracts/` assembly. From the repository root, run
-`pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
-`Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
-before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
-and untracked generated files. Do not edit the generated C# by hand.
+`pnpm generate:sdk:csharp` and commit the generated contracts alongside SDK
+implementation changes. The emitter clears its output directory before writing.
+Required .NET CI builds committed contracts without generation; C# draft
+contracts may lag the latest spec and have no CI sync check.
+Do not edit the generated C# by hand.
 This targets the draft only, not the frozen 0.1 bundle; the managed .NET SDK in `sdk/csharp` builds on these contracts.
 
-`spec/draft/tspconfig.yaml` loads the `@agent-hooks/emitter-csharp` workspace
+`sdk/csharp/tspconfig.yaml` loads the `@agent-hooks/emitter-csharp` workspace
 package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework` for
 TypeSpec context, model/enum declarations, properties, documentation and type
 references. Only declarations reachable from `@jsonSchema` roots or hook

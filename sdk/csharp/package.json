@@ -1,0 +1,15 @@
+{
+  "name": "@agent-hooks/sdk-csharp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsp compile ."
+  },
+  "devDependencies": {
+    "@agent-hooks/emitter-csharp": "workspace:*",
+    "@typespec/compiler": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
