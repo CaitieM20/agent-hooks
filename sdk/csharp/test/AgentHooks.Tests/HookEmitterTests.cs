@@ -555,8 +555,9 @@ public sealed class HookEmitterTests
     internal static Draft.PreToolCallRequest PreToolCall() =>
         ContractSerializer.Deserialize<Draft.PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 
+    // SDK-owned fixtures, so required tests never read spec/. GeneratedContractTests checks spec examples.
     internal static string Example(string path, [System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples", path));
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "Fixtures", path));
 
     private static JsonObject Allow() => new() { ["verdict"] = new JsonObject { ["decision"] = "allow" } };
 

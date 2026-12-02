@@ -194,10 +194,20 @@ Run `pnpm generate:sdk:csharp` from the repository root to regenerate
 `src/AgentHooks.Contracts/Generated/Draft/` from `spec/draft`, using the
 SDK-owned `tspconfig.yaml` and the emitter in `emitters/csharp/`. Never edit
 generated contracts by hand. Regenerate when updating the SDK implementation,
-not with every spec change. Generation also writes
-`Generated/Draft/.source.json`, recording the spec version, the repository
-revision the contracts were generated at, and a sha256 of that version's
-TypeSpec input; it changes only when the TypeSpec input does. Required .NET CI builds and tests the committed
-contracts without generation; there is no C# draft-sync warning or drift gate.
-Embedded JSON Schemas still come from `spec/draft/schema/generated/`,
-regenerated separately by `pnpm generate:spec`. `pnpm generate` runs both.
+not with every spec change: building the SDK and running its required tests
+never read `spec/`, so spec changes reach the SDK only through this command.
+Generation writes:
+
+- the C# contracts (`*.g.cs`);
+- `Schemas/`, a copy of the spec's generated JSON Schemas, embedded in the
+  package for runtime validation;
+- `.source.json`, the spec version the SDK implements, the repository revision
+  it was generated at, and a sha256 of that version's TypeSpec input. It
+  changes only when the TypeSpec input does.
+
+Required tests use SDK-owned inputs in `test/AgentHooks.Tests/Fixtures/`. The
+`Category=draft` contract tests still read `spec/draft/schema/examples` to
+report alignment with the current spec. Required .NET CI builds and tests the
+committed contracts without generation; there is no C# draft-sync warning or
+drift gate. `pnpm generate:spec` regenerates only the spec; `pnpm generate`
+runs both.

@@ -5,12 +5,20 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const contracts = "sdk/csharp/src/AgentHooks.Contracts/Generated/Draft";
 export const sourceFile = ".source.json";
+export const schemasDir = "Schemas";
+
+/** Copies spec/<version>'s generated JSON Schemas into `output` (the SDK by default); the SDK embeds this copy. */
+export async function writeSchemas(root, version = "draft", output = join(root, contracts)) {
+  const target = join(output, schemasDir);
+  await rm(target, { recursive: true, force: true });
+  await cp(join(root, "spec", version, "schema", "generated"), target, { recursive: true });
+}
 
 /** sha256 over every .tsp file under spec/<version>, by relative path, with line endings normalized. */
 export async function typespecInputHash(root, version) {
@@ -41,10 +49,12 @@ export async function readSource(root) {
 }
 
 /** Rewrites .source.json only when the TypeSpec input changed, so regeneration stays idempotent. */
-export async function writeSource(root, version = "draft") {
+export async function writeSource(root, version = "draft", existing) {
   const inputHash = await typespecInputHash(root, version);
-  const existing = await readSource(root);
-  if (existing?.spec === version && existing?.typespecInputHash === inputHash) return existing;
+  if (existing?.spec === version && existing?.typespecInputHash === inputHash) {
+    await writeFile(join(root, contracts, sourceFile), `${JSON.stringify(existing, null, 2)}\n`);
+    return existing;
+  }
   const git = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf-8" });
   if (git.error) throw git.error;
   if (git.status !== 0) throw new Error(`git rev-parse HEAD failed: ${git.stderr}`);
@@ -55,6 +65,12 @@ export async function writeSource(root, version = "draft") {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const source = await writeSource(root);
+  // tsp compile clears the output directory, so read the previous provenance first.
+  const previous = await readSource(root);
+  const tsp = spawnSync("tsp", ["compile", "."], { cwd: join(root, "sdk", "csharp"), stdio: "inherit", shell: true });
+  if (tsp.error) throw tsp.error;
+  if (tsp.status !== 0) process.exit(tsp.status ?? 1);
+  await writeSchemas(root);
+  const source = await writeSource(root, "draft", previous);
   console.log(`C# contracts generated from spec/${source.spec} (${source.typespecInputHash}).`);
 }

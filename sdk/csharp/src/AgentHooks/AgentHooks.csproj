@@ -12,7 +12,7 @@
     <ProjectReference Include="../AgentHooks.Contracts/AgentHooks.Contracts.csproj" PrivateAssets="all" />
     <PackageReference Include="JsonSchema.Net" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
-    <EmbeddedResource Include="../../../../spec/draft/schema/generated/*.json"
+    <EmbeddedResource Include="../AgentHooks.Contracts/Generated/Draft/Schemas/*.json"
                       LogicalName="AgentHooks.Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="PackContracts">
