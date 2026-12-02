@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsp compile ."
+    "build": "tsp compile . && node scripts/source.mjs"
   },
   "devDependencies": {
     "@agent-hooks/emitter-csharp": "workspace:*",

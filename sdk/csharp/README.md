@@ -194,7 +194,10 @@ Run `pnpm generate:sdk:csharp` from the repository root to regenerate
 `src/AgentHooks.Contracts/Generated/Draft/` from `spec/draft`, using the
 SDK-owned `tspconfig.yaml` and the emitter in `emitters/csharp/`. Never edit
 generated contracts by hand. Regenerate when updating the SDK implementation,
-not with every spec change. Required .NET CI builds and tests the committed
+not with every spec change. Generation also writes
+`Generated/Draft/.source.json`, recording the spec version, the repository
+revision the contracts were generated at, and a sha256 of that version's
+TypeSpec input; it changes only when the TypeSpec input does. Required .NET CI builds and tests the committed
 contracts without generation; there is no C# draft-sync warning or drift gate.
 Embedded JSON Schemas still come from `spec/draft/schema/generated/`,
 regenerated separately by `pnpm generate:spec`. `pnpm generate` runs both.
