@@ -38,9 +38,8 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    pnpm install && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema
    ```
 
-   Only the JSON Schema emitter runs for a released bundle. Whether language
-   emitters also generate contracts for released versions is still open
-   (#225); the copy's `tspconfig.yaml` is the draft's, unchanged. The cut
+   Only the JSON Schema emitter runs for a released bundle; the copy's
+   `tspconfig.yaml` is spec-owned. The cut
    leaves out the draft's `package.json`: a released bundle is not a
    workspace package and compiles with the repository root's TypeSpec.
 
@@ -98,7 +97,38 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    exist on `main`; after the merge both are frozen. Only new regular
    `.json` files under the specification folder's
    `schema/examples/<Type>/` may be added.
-8. Reproducibility. A reviewer reruns the cut on the pull request's
+8. Before cutting the release tag, run the manual C# synchronization gate
+   after committing the matching SDK contracts and generating the release schemas:
+
+   ```bash
+   pnpm release:check X.Y
+   ```
+
+   This is a script, not a CI job. It rebuilds the emitter, generates C#
+   contracts from `spec/X.Y/main.tsp` in a temporary directory, and compares
+   their exact bytes and file set to the contracts committed in `HEAD` under
+   `sdk/csharp/src/AgentHooks.Contracts/Generated/Draft/`. It does not overwrite
+   contracts or accept staged-only changes. It also requires the committed
+   `Generated/Draft/.source.json` to record the sha256 of `spec/X.Y`'s
+   TypeSpec input. The current emitter uses the same
+   SDK contract slot and namespace for all source versions; a release requires
+   the matching SDK implementation, not a separate automatically accepted copy.
+   Any drift or compiler error stops the check before the SDK build.
+   It then builds with warnings as errors and runs all C# tests. If a matching
+   `conformance/X.Y/` suite exists, it validates its vectors against that
+   version's schemas and runs the C# harness against that suite in strict mode:
+   known stale draft expectations are failures, not accepted results.
+   Capability skips remain the harness's declared unsupported capabilities.
+   A missing suite is explicitly reported; an existing incomplete or empty
+   suite fails. SDK tooling lives under `sdk/csharp/scripts/`, conformance
+   tooling under `conformance/scripts/`, with a thin root orchestrator.
+
+   `pnpm release:check draft` rehearses the same gate before a cut. Frozen 0.1
+   has no TypeSpec entry point and fails explicitly; it is never regenerated.
+   This check covers C# only and does not replace the other release checks.
+   Test the gate itself with `node --test scripts/test-release-check.mjs`.
+
+9. Reproducibility. A reviewer reruns the cut on the pull request's
    merge base and diffs the result against the pull request:
 
    ```bash
@@ -136,7 +166,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    (`node check-schema-examples.mjs 0.1` from `spec/scripts`). From 0.2 on, the
    byte proof above is the only one.
 
-9. After the merge, tag the merge commit. The tag starts no workflow;
+10. After the merge, tag the merge commit. The tag starts no workflow;
    Pages publishes on the push to `main`. Only repository admins and
    maintainers may create it: extend the `release-tags-restricted`
    ruleset to `refs/tags/spec/*` before the first push. `spec/0.1`

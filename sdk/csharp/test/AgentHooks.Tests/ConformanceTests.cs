@@ -12,7 +12,11 @@ namespace AgentHooks.Tests;
 public sealed class ConformanceTests
 {
     private static string VectorsDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance/draft/vectors"));
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance",
+            Environment.GetEnvironmentVariable("AGENT_HOOKS_CONFORMANCE_VERSION") ?? "draft", "vectors"));
+
+    private static readonly bool Strict =
+        Environment.GetEnvironmentVariable("AGENT_HOOKS_CONFORMANCE_STRICT") == "1";
 
     /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];
@@ -42,7 +46,7 @@ public sealed class ConformanceTests
 
         Assert.Equal(CapabilitySkips.Contains(id), result.Skipped);
         if (result.Skipped) return;
-        if (Stale.TryGetValue(id, out var reason))
+        if (!Strict && Stale.TryGetValue(id, out var reason))
         {
             Assert.False(result.Passed, $"{id} now passes; remove it from the stale list ({reason})");
             return;

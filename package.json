@@ -17,6 +17,7 @@
     "generate:spec": "pnpm --filter @agent-hooks/spec-draft run build",
     "generate:sdk:csharp": "pnpm --filter \"@agent-hooks/sdk-csharp...\" run build",
     "generate": "pnpm generate:spec && pnpm generate:sdk:csharp",
+    "release:check": "node scripts/release-check.mjs",
     "check-for-changed-files": "node scripts/check-for-changed-files.js",
     "check:schema:equivalence": "pnpm --dir spec/scripts run check:schema:equivalence"
   }
