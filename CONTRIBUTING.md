@@ -81,6 +81,16 @@ and then `pnpm --filter @agent-hooks/docs preview`. The artifact is `docs-site/d
 
 ## Schema source
 
+The draft CTK vector schema is likewise authored in TypeSpec, under
+`conformance/draft/schema/src/`, with its own `main.tsp` and `tspconfig.yaml`.
+Root `pnpm generate` emits it directly to `conformance/draft/vectors.schema.json`,
+so the existing `drift` check covers it and validators keep the same path.
+Edit the TypeSpec, not that JSON. References to specification contracts remain
+external schema references, not CTK copies. In particular, the pre-existing
+unresolved draft `verdict.schema.json` reference is intentionally preserved:
+choosing a replacement hook-specific contract is a separate behavior change.
+The released `conformance/0.1/vectors.schema.json` remains frozen.
+
 Each specification folder's JSON Schemas under `spec/<version>/schema/generated/`
 are generated from TypeSpec in `spec/<version>/schema/src/`, except for
 the frozen 0.1 bundle, whose committed artifacts and historical TypeScript
