@@ -4,7 +4,6 @@
   "spec_clause": "6.3, 10.3",
   "part": "record/decided_by",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
@@ -84,6 +83,7 @@
         "interception_point": "pre_tool_call",
         "assert": {
           "verdict.decision": "deny",
+          "verdict.reason": "host_error:interceptor_failed",
           "decided_by": 1
         }
       }

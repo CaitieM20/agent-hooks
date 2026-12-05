@@ -1,9 +1,9 @@
 {
-  "id": "AH-CTK-021",
-  "title": "whole-member args transform with no match predicate is accepted (formerly the $policy_target alias, which the draft removes)",
-  "spec_clause": "5.2",
+  "id": "AH-CTK-183",
+  "title": "§5.1: evidence that is not an object is treated as deny host_error:verdict_invalid",
+  "spec_clause": "5.1, 5.3, 6.3",
+  "part": "typed_contract/verdict_invalid",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
@@ -14,18 +14,9 @@
     "tools": [
       {
         "name": "http_get",
-        "schema": {
-          "url": "string"
-        },
         "behavior": [
           {
-            "when_args": {
-              "url": "https://safe.example"
-            },
-            "return": "ok"
-          },
-          {
-            "return": "WRONG"
+            "return": "UNREACHED"
           }
         ]
       }
@@ -39,7 +30,7 @@
               "id": "tc-1",
               "name": "http_get",
               "args": {
-                "url": "https://evil.example"
+                "url": "https://x"
               }
             }
           ],
@@ -60,34 +51,43 @@
       "at": "pre_tool_call",
       "return": {
         "verdict": {
-          "decision": "transform",
-          "transform": {
-            "args": {
-              "url": "https://safe.example"
-            }
-          }
+          "decision": "allow",
+          "evidence": "not-an-object"
         }
-      }
+      },
+      "return_invalid": true
     }
   ],
   "expect": {
     "sequence_strict": false,
     "interceptions": [
       {
-        "interception_point": "post_tool_call",
-        "context": {
-          "tool_call.args.url": "https://safe.example"
-        }
+        "interception_point": "pre_tool_call"
       }
     ],
-    "tool_invocations": [
+    "interceptions_absent": [
+      "post_tool_call"
+    ],
+    "tool_not_invoked": [
+      "http_get"
+    ],
+    "records": [
       {
-        "name": "http_get",
-        "args": {
-          "url": "https://safe.example"
+        "interception_point": "pre_tool_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "host_error:verdict_invalid",
+          "decided_by": 0
         }
       }
     ],
-    "run_outcome": "completed"
+    "run_outcome": "completed",
+    "run_outcome_by_posture": {
+      "posture": "tool_seam_host_error",
+      "outcomes": {
+        "continue": "completed",
+        "terminate": "blocked"
+      }
+    }
   }
 }
