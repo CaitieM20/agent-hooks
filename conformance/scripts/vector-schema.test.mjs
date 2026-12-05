@@ -7,7 +7,7 @@ import { test } from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-const root = path.resolve(import.meta.dirname, "..", "..", "..", "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const schemaDir = path.join(root, "spec", "draft", "schema", "generated");
 const vectorPath = path.join(root, "conformance", "schema", "generated", "vectors.schema.json");
 const ajv = new Ajv2020({ strict: false, allErrors: true });

@@ -24,3 +24,13 @@ response. Approval `resolve.verdict` values reference the allow/deny definitions
 in the generated `ApprovalResolution.json`; `verdict_invalid: true` requires a
 verdict outside both shapes. These references use the actual draft spec schemas,
 not copies of their contracts.
+
+After regenerating, test the schema's per-hook, negative-marker, and redaction
+rules from the repository root with:
+
+```sh
+node --test conformance/scripts/vector-schema.test.mjs
+```
+
+The test uses only `ajv` and `ajv-formats` from the root workspace and runs in
+the required `schema-lint` CI job.
