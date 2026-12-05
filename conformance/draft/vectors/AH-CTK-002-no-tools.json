@@ -61,5 +61,6 @@
       "post_tool_call"
     ],
     "run_outcome": "completed"
-  }
+  },
+  "not_a_vector_field": true
 }
