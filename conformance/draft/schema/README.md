@@ -17,6 +17,9 @@ keeps the output filename and the draft schema identity (`$id`). Only that root 
 `@jsonSchema`; helper types remain in its `$defs`. To regenerate this schema
 alone, run `pnpm exec tsp compile conformance/draft`.
 
-
-
-
+Interceptor `return` values are complete response envelopes (`verdict` plus
+optional `extensions`), validated against the generated hook response schema
+selected by `at`. Approval `resolve.verdict` values reference the allow/deny
+definitions in the generated `ApprovalResolution.json`; transforms are not
+approval verdicts. These references use the actual draft spec schemas, not
+copies of their contracts.
