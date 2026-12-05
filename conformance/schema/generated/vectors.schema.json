@@ -341,7 +341,7 @@
                     "description": "Dotted-path -> expected-value predicates against the AgentContext. All must match."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
+                    "description": "Complete per-hook response envelope; its contract is selected by at."
                 },
                 "fault": {
                     "$ref": "#/$defs/InterceptorFault",
@@ -354,6 +354,160 @@
             "unevaluatedProperties": {
                 "not": {}
             },
+            "allOf": [
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "agent_startup"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "input"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "pre_model_call"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "post_model_call"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "pre_tool_call"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "post_tool_call"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "output"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "at"
+                        ],
+                        "properties": {
+                            "at": {
+                                "const": "agent_shutdown"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "return": {
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json"
+                            }
+                        }
+                    }
+                }
+            ],
             "oneOf": [
                 {
                     "required": [
@@ -380,7 +534,15 @@
                             "$ref": "#/$defs/ApprovalOutcome"
                         },
                         "verdict": {
-                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
+                            "description": "Resolution verdict; approval cannot introduce a transform.",
+                            "anyOf": [
+                                {
+                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict"
+                                },
+                                {
+                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict"
+                                }
+                            ]
                         },
                         "fault": {
                             "$ref": "#/$defs/ResolverFault",

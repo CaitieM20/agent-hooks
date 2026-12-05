@@ -164,9 +164,111 @@ model Scenario {
   }[] = #[];
 }
 
-// References deliberately retain the spec schema identities, including the
-// pre-existing unresolved verdict.schema.json reference; no spec shapes live here.
+// Validate complete responses against the contract for the rule's hook.
 @extension("oneOf", #[#{ required: #["return"] }, #{ required: #["fault"] }])
+@extension(
+  "allOf",
+  #[
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "agent_startup" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{ required: #["at"], properties: #{ at: #{ `const`: "input" } } },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "pre_model_call" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "post_model_call" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "pre_tool_call" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "post_tool_call" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{ required: #["at"], properties: #{ at: #{ `const`: "output" } } },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json",
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "agent_shutdown" } },
+      },
+      then: #{
+        properties: #{
+          `return`: #{
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json",
+          },
+        },
+      },
+    }
+  ]
+)
 model InterceptorRule {
   ...Record<never>;
 
@@ -179,10 +281,7 @@ model InterceptorRule {
   /** Dotted-path -> expected-value predicates against the AgentContext. All must match. */
   match?: Record<unknown>;
 
-  @extension(
-    "$ref",
-    "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
-  )
+  /** Complete per-hook response envelope; its contract is selected by at. */
   `return`?: unknown;
 
   /**
@@ -199,9 +298,17 @@ model ApprovalRule {
   resolve: {
     outcome?: ApprovalOutcome;
 
+    /** Resolution verdict; approval cannot introduce a transform. */
     @extension(
-      "$ref",
-      "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
+      "anyOf",
+      #[
+        #{
+          $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict",
+        },
+        #{
+          $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict",
+        }
+      ]
     )
     verdict?: unknown;
 
