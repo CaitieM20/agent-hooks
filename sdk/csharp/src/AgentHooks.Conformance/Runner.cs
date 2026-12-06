@@ -89,6 +89,8 @@ public static class Runner
             ["outcome"] = run.Outcome.ToString().ToLowerInvariant(),
             ["final_output"] = run.FinalOutput?.DeepClone(),
             ["tool_invocations"] = new JsonArray(run.ToolInvocations.Select(t => (JsonNode)t.DeepClone()).ToArray()),
+            ["released_output"] = run.ReleasedOutput?.DeepClone(),
+            ["persisted"] = run.Persisted?.DeepClone(),
             ["records"] = new JsonArray(records.Select(r => (JsonNode)ContractSerializer.Serialize(r)).ToArray()),
             ["postures"] = new JsonObject
             {

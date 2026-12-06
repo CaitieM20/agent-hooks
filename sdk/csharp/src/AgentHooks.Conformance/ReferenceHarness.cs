@@ -1,22 +1,38 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using Draft = AgentHooks.Contracts.Draft;
 using static AgentHooks.Contracts.Draft.InterceptionPointExtensions;
 
 namespace AgentHooks.Conformance;
 
-/// <summary>An in-memory conformant host driving a scripted agent loop; the CTK self-test target.</summary>
-public sealed class ReferenceHarness : IHarness
+/// <summary>
+/// An in-memory conformant host driving a scripted agent loop; the CTK self-test target. By default it buffers
+/// caller-bound output (§12.1a). Constructed with <c>incremental: true</c> it instead declares
+/// <c>incremental_output</c> and mediates streamed responses under the §12.1 exception with watermark-gated release.
+/// </summary>
+public sealed class ReferenceHarness(bool incremental = false) : IHarness
 {
-    public string Name => "reference-agent";
+    /// <summary>The exposure bound the incremental host enforces: nothing egresses ahead of its covering verdict.</summary>
+    public const string ExposureBound = "none — release is watermark-gated";
 
-    public HostSurface Surface { get; } = new(new HashSet<Draft.Capability>
+    public string Name => incremental ? "reference-agent-incremental" : "reference-agent";
+
+    public HostSurface Surface { get; } = Build(incremental);
+
+    private static HostSurface Build(bool incremental)
     {
-        Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.Int64Json,
-        Draft.Capability.BigintJson, Draft.Capability.HostDeclaration,
-    });
+        var capabilities = new HashSet<Draft.Capability>
+        {
+            Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.Int64Json,
+            Draft.Capability.BigintJson, Draft.Capability.HostDeclaration,
+        };
+        if (!incremental) return new(capabilities);
+        capabilities.Add(Draft.Capability.IncrementalOutput);
+        return new HostSurface(capabilities).WithExposureBound(ExposureBound);
+    }
 
     public async Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default)
     {
@@ -28,6 +44,8 @@ public sealed class ReferenceHarness : IHarness
 
         var outcome = RunOutcome.Completed;
         JsonNode? final = null;
+        StringBuilder? streamed = null;
+        var messages = new JsonArray();
         try
         {
             var registered = new JsonArray(scenario.Tools.Keys.Order(StringComparer.Ordinal).Select(k => (JsonNode)k).ToArray());
@@ -37,7 +55,7 @@ public sealed class ReferenceHarness : IHarness
             if (!inputResult.Proceeds) throw Blocked();
             var input = inputResult.Request["input"]!.AsObject();
 
-            var messages = new JsonArray(new JsonObject { ["role"] = input["role"]?.DeepClone(), ["content"] = input["content"]?.DeepClone() });
+            messages.Add(new JsonObject { ["role"] = input["role"]?.DeepClone(), ["content"] = input["content"]?.DeepClone() });
             foreach (var response in scenario.ModelScript)
             {
                 var model = new JsonObject { ["id"] = "mock" };
@@ -45,16 +63,9 @@ public sealed class ReferenceHarness : IHarness
                 if (!pre.Proceeds) throw Blocked();
                 messages = pre.Request["messages"]!.DeepClone().AsArray();
 
-                var post = await Emit(Draft.InterceptionPoint.PostModelCall, new()
-                {
-                    ["model"] = model,
-                    ["response"] = new JsonObject
-                    {
-                        ["content"] = response.Content?.DeepClone(),
-                        ["tool_calls"] = response.ToolCalls.DeepClone(),
-                        ["finish_reason"] = response.FinishReason,
-                    },
-                });
+                var post = incremental && response.Stream is { Count: > 0 } stream
+                    ? await StreamAsync(model, response, stream)
+                    : await Emit(Draft.InterceptionPoint.PostModelCall, PostModel(model, response.Content, response.ToolCalls, response.FinishReason));
                 if (!post.Proceeds) throw Blocked();
                 var effective = post.Request["response"]!.AsObject();
                 var toolCalls = effective["tool_calls"] as JsonArray ?? [];
@@ -76,6 +87,7 @@ public sealed class ReferenceHarness : IHarness
                 var output = await Emit(Draft.InterceptionPoint.Output, new() { ["output"] = new JsonObject { ["content"] = final } });
                 if (!output.Proceeds) throw Blocked();
                 final = output.Request["output"]?["content"]?.DeepClone();
+                messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = final?.DeepClone() });
             }
         }
         catch (BlockedException)
@@ -89,7 +101,40 @@ public sealed class ReferenceHarness : IHarness
         {
             ["summary"] = new JsonObject { ["reason"] = outcome == RunOutcome.Completed ? "completed" : "error" },
         });
-        return new(outcome, final, tools);
+        // A streamed response egressed segment by segment; a buffered one egresses only once `output` permits.
+        var released = streamed is not null ? JsonValue.Create(streamed.ToString()) : final?.DeepClone();
+        return new(outcome, final, tools, released, messages);
+
+        // §12.1 exception: one post_model_call per chunk over the assembled prefix, each permitted segment released
+        // on its verdict. Content behind a deny, or residue no emission covered, is withheld and never persisted.
+        async Task<EmitResult> StreamAsync(JsonObject model, ModelResponse response, IReadOnlyList<string> stream)
+        {
+            streamed = new StringBuilder();
+            var assembled = new StringBuilder();
+            var covered = response.StreamTruncated ? stream.Count - 1 : stream.Count;
+            EmitResult? last = null;
+            for (var i = 0; i < covered; i++)
+            {
+                assembled.Append(stream[i]);
+                var isFinal = i == stream.Count - 1;
+                last = await Emit(Draft.InterceptionPoint.PostModelCall, PostModel(
+                    model, assembled.ToString(), isFinal ? response.ToolCalls : [], isFinal ? response.FinishReason : "incremental"));
+                if (!last.Proceeds) throw Blocked();
+
+                // Released text cannot be retracted, so a verdict that rewrites it fails closed.
+                var permitted = (string?)last.Request["response"]?["content"] ?? "";
+                if (!permitted.StartsWith(streamed.ToString(), StringComparison.Ordinal)) throw Blocked();
+                streamed.Append(permitted.AsSpan(streamed.Length));
+            }
+            if (response.StreamTruncated)
+            {
+                assembled.Append(stream[^1]);
+                var incomplete = requests.Create(Draft.InterceptionPoint.PostModelCall, PostModel(model, assembled.ToString(), [], "stream_incomplete"));
+                emitter.RecordHostDeny(incomplete, HostErrors.StreamingUnsupported, "the stream ended with residue no emission evaluated");
+                throw Blocked();
+            }
+            return last!;
+        }
 
         // A denied tool seam is reported to the model and the loop continues (tool_seam_host_error: continue).
         async Task<JsonNode?> CallToolAsync(JsonObject call)
@@ -117,6 +162,17 @@ public sealed class ReferenceHarness : IHarness
     }
 
     private sealed class BlockedException : Exception;
+
+    private static JsonObject PostModel(JsonObject model, JsonNode? content, JsonArray toolCalls, string finishReason) => new()
+    {
+        ["model"] = model.DeepClone(),
+        ["response"] = new JsonObject
+        {
+            ["content"] = content?.DeepClone(),
+            ["tool_calls"] = toolCalls.DeepClone(),
+            ["finish_reason"] = finishReason,
+        },
+    };
 
     /// <summary>Stamps the §4 envelope (spec, point, timestamp) onto per-point members.</summary>
     private sealed class RequestFactory

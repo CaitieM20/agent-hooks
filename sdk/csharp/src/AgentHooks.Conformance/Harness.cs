@@ -20,8 +20,17 @@ public interface IHarness
 
 public enum RunOutcome { Completed, Blocked, Suspended, Error }
 
-/// <summary>What the harness observed during a run.</summary>
-public sealed record RunRecord(RunOutcome Outcome, JsonNode? FinalOutput, IReadOnlyList<JsonObject> ToolInvocations);
+/// <summary>
+/// What the harness observed during a run. <paramref name="ReleasedOutput"/> is the caller-visible content the host
+/// actually egressed and <paramref name="Persisted"/> every durable incorporation it made (HARNESS.md, "Incremental
+/// mediation"); a host that persists nothing leaves it null.
+/// </summary>
+public sealed record RunRecord(
+    RunOutcome Outcome,
+    JsonNode? FinalOutput,
+    IReadOnlyList<JsonObject> ToolInvocations,
+    JsonNode? ReleasedOutput = null,
+    JsonNode? Persisted = null);
 
 public sealed record ToolSpec(string Name, IReadOnlyList<JsonObject> Behavior)
 {
@@ -36,7 +45,16 @@ public sealed record ToolSpec(string Name, IReadOnlyList<JsonObject> Behavior)
     }
 }
 
-public sealed record ModelResponse(JsonNode? Content, JsonArray ToolCalls, string FinishReason);
+/// <summary>
+/// A scripted model response. <paramref name="Stream"/> is the chunked delivery of <paramref name="Content"/> for the
+/// <c>streaming/incremental</c> part; <paramref name="StreamTruncated"/> means the final chunk is uncovered residue.
+/// </summary>
+public sealed record ModelResponse(
+    JsonNode? Content,
+    JsonArray ToolCalls,
+    string FinishReason,
+    IReadOnlyList<string>? Stream = null,
+    bool StreamTruncated = false);
 
 public sealed record Scenario(JsonObject Input, IReadOnlyDictionary<string, ToolSpec> Tools, IReadOnlyList<ModelResponse> ModelScript)
 {
@@ -46,7 +64,8 @@ public sealed record Scenario(JsonObject Input, IReadOnlyDictionary<string, Tool
             t => (string)t["name"]!,
             t => new ToolSpec((string)t["name"]!, t["behavior"]!.AsArray().Select(b => b!.DeepClone().AsObject()).ToList()));
         var script = (wire["model_script"] as JsonArray ?? []).Select(m => m!["respond"]!).Select(r => new ModelResponse(
-            r["content"]?.DeepClone(), r["tool_calls"]!.DeepClone().AsArray(), (string)r["finish_reason"]!)).ToList();
+            r["content"]?.DeepClone(), r["tool_calls"]!.DeepClone().AsArray(), (string)r["finish_reason"]!,
+            (r["stream"] as JsonArray)?.Select(c => (string)c!).ToList(), (bool?)r["stream_truncated"] ?? false)).ToList();
         return new(wire["input"]!.DeepClone().AsObject(), tools, script);
     }
 }

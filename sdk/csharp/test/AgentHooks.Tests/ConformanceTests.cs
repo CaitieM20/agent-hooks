@@ -14,7 +14,7 @@ public sealed class ConformanceTests
     private static string VectorsDirectory([CallerFilePath] string source = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance/draft/vectors"));
 
-    /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
+    /// <summary>The default reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];
 
     /// <summary>Known failures, each tracked by a fix later in the stack; an entry that starts passing fails the test.</summary>
@@ -78,5 +78,16 @@ public sealed class ConformanceTests
 
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
         Assert.True(result.Passed, string.Join("\n", result.Failures));
+    }
+
+    /// <summary>The incremental reference host declares every capability the suite gates on, so nothing is skipped.</summary>
+    [Theory]
+    [MemberData(nameof(Vectors))]
+    public async Task IncrementalReferenceHarnessPassesVector(string id)
+    {
+        var result = await Runner.RunVectorAsync(new ReferenceHarness(incremental: true), All[id]);
+
+        Assert.False(result.Skipped, $"{id} skipped: {result.Detail}");
+        Assert.True(result.Passed, $"[{id}] {result.Title}\n{string.Join("\n", result.Failures.Select(f => $"  - {f}"))}");
     }
 }

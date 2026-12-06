@@ -155,6 +155,12 @@ internal static partial class CtkEngine
         if (outcome != want) failures.Add($"run_outcome == {Quote(outcome)}, want {Quote(want)}");
         if (expect is JsonObject e && e.ContainsKey("final_output") && !Equal(run["final_output"], e["final_output"]))
             failures.Add($"final_output == {Json(run["final_output"])}, want {Json(e["final_output"])}");
+        if (expect is JsonObject r && r.ContainsKey("released_output") && !Equal(run["released_output"], r["released_output"]))
+            failures.Add($"released_output == {Json(run["released_output"])}, want {Json(r["released_output"])}");
+        var persisted = Json(run["persisted"]);
+        foreach (var needle in Strings(expect?["persisted_must_not_contain"]))
+            if (persisted.Contains(needle, StringComparison.Ordinal))
+                failures.Add($"persisted state contains {Quote(needle)}, which MUST NOT become durable (persisted: {persisted})");
         var invocations = Array(run["tool_invocations"]);
         if (expect?["tool_invocations"] is JsonArray wanted && !Equal(invocations, wanted))
             failures.Add($"tool_invocations == {Json(invocations)}, want {Json(wanted)}");
