@@ -327,11 +327,12 @@ concatenation equals `respond.content`. A harness declaring
   value and satisfies the durability assertions vacuously, which is
   the always-safe §6.1 posture.
 
-No in-tree reference harness declares `incremental_output` yet (every
-reference harness buffers), so runner-side assertion support for
-`released_output`/`persisted_must_not_contain` lands with the first
-declaring host; the part is capability-gated precisely so it stays
-inert for every buffered surface until then.
+The .NET reference harness (`sdk/csharp`, `ReferenceHarness(incremental:
+true)`) declares `incremental_output` with the exposure bound "none —
+release is watermark-gated" and drives this part as above, and the .NET
+runner asserts `released_output`/`persisted_must_not_contain`. The other
+in-tree reference harnesses buffer, so the part stays capability-gated
+and inert for them until their runners grow the same assertion support.
 
 ## Host declaration seam
 
