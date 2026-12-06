@@ -64,6 +64,14 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   `"agent-hooks/draft"`.
 - `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
+- `RecordHostDeny` records a host-originated deny with a reserved
+  `host_error:*` reason over a request the host did not dispatch to
+  interceptors, e.g. `HostErrors.StreamingUnsupported` for stream residue no
+  emission evaluated (§12.1).
+- A host that mediates streams incrementally (§12.1 exception) declares
+  `Capability.IncrementalOutput` and states its exposure bound with
+  `HostSurface.WithExposureBound(...)`; a declaration without a `surface` then
+  resolves to `buffered_output: false` with that bound.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so
   audit delivery never disrupts enforcement.
 

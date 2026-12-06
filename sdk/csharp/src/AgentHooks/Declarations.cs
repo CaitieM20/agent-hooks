@@ -35,6 +35,26 @@ public sealed record HostSurface(IReadOnlySet<Draft.Capability> Capabilities, Dr
             _ => true,
         })
         .ToHashSet();
+
+    /// <summary>
+    /// Gets the §12.1a exposure bound the host enforces when it streams to its caller without buffering, or
+    /// <see langword="null" /> for a buffering host. A host whose <see cref="Capabilities" /> name
+    /// <see cref="Draft.Capability.IncrementalOutput" /> states it; a declaration that states no <c>surface</c> then
+    /// resolves to <c>buffered_output: false</c> with this bound (§7.7.4).
+    /// </summary>
+    public string? ExposureBound { get; init; }
+
+    /// <summary>Gets whether the host may declare <c>buffered_output: false</c> (§12.1a).</summary>
+    public bool StreamsUnbuffered => ExposureBound is not null || Capabilities.Contains(Draft.Capability.Streaming);
+
+    /// <summary>Returns a copy of this surface that states the §12.1a exposure bound the host enforces.</summary>
+    /// <param name="bound">The exposure bound, for example <c>"none — release is watermark-gated"</c>.</param>
+    /// <returns>A surface that may declare <c>buffered_output: false</c> under <paramref name="bound" />.</returns>
+    public HostSurface WithExposureBound(string bound)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(bound);
+        return this with { ExposureBound = bound };
+    }
 }
 
 /// <summary>One declared interceptor binding passed to the factory registered for its <see cref="Kind" />.</summary>
@@ -715,7 +735,10 @@ internal static class Declarations
         var surface = doc["surface"] as JsonObject;
         var points = Set<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire) ?? host.InterceptionPoints.ToHashSet();
         var caps = Set<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
-        var buffered = surface?["buffered_output"] is not JsonValue b || b.GetValue<bool>();
+        // §7.7.4: a document that states no surface takes the host's own, its streaming posture included.
+        var incrementalHost = surface is null && host.Capabilities.Contains(Draft.Capability.IncrementalOutput);
+        var buffered = surface is null ? !incrementalHost : surface["buffered_output"] is not JsonValue b || b.GetValue<bool>();
+        var exposureBound = surface is null ? (incrementalHost ? host.ExposureBound : null) : Str(surface["exposure_bound"]);
         var profiles = surface?["profiles"] as JsonObject;
         var cfg = doc["configuration"] as JsonObject;
         var composition = cfg?["composition"] as JsonObject;
@@ -729,8 +752,10 @@ internal static class Declarations
             f.Bad("/surface/interception_points", $"the host does not emit {point}");
         foreach (var cap in caps.Where(c => !host.Capabilities.Contains(c)).Select(c => c.ToWire()))
             f.Bad("/surface/capabilities", $"the host does not have capability {cap}");
-        if (!buffered && !host.Capabilities.Contains(Draft.Capability.Streaming))
+        if (!buffered && !host.StreamsUnbuffered)
             f.Bad("/surface/buffered_output", "the host buffers caller-bound output and cannot declare false");
+        if (incrementalHost && exposureBound is null)
+            f.Bad("/surface/exposure_bound", "the host surface names incremental_output but states no exposure bound (see spec §12.1a)");
         var posture = WireEnum.Parse<Draft.ToolSeamHostError>(Str(cfg?["posture"]?["tool_seam_host_error"]), Draft.ToolSeamHostErrorExtensions.TryParseWire) ?? Draft.ToolSeamHostError.Continue;
         if (posture != host.ToolSeamPosture)
             f.Bad("/configuration/posture/tool_seam_host_error", $"the host implements {host.ToolSeamPosture.ToWire()}");
@@ -792,7 +817,7 @@ internal static class Declarations
                 f.Bad($"/bindings/{i}/kind", $"no factory is registered for kind {Str(bindings[i]["kind"])}");
         f.Refuse("kind_unknown");
 
-        var resolved = Resolved(doc, points, caps, buffered, builder, bindings, interceptorTimeout);
+        var resolved = Resolved(doc, points, caps, buffered, exposureBound, builder, bindings, interceptorTimeout);
         return new(builder, points, bindings, interceptorTimeout, resolved);
     }
 
@@ -946,7 +971,7 @@ internal static class Declarations
             : throw new DeclarationException("declaration_error:invalid_field", [new("", $"{key} must be an integer without a fraction or exponent (see spec §7.7.3)")]);
 
     private static JsonObject Resolved(
-        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered,
+        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered, string? exposureBound,
         HookEmitterBuilder b, List<JsonObject> bindings, TimeSpan interceptorTimeout)
     {
         static JsonNode? Ms(TimeSpan t) => t == System.Threading.Timeout.InfiniteTimeSpan ? null : (long)t.TotalMilliseconds;
@@ -976,7 +1001,7 @@ internal static class Declarations
             }
             resolvedSurface["profiles"] = resolvedProfiles;
         }
-        if (!buffered && Str(doc["surface"]?["exposure_bound"]) is { } exposureBound)
+        if (!buffered && exposureBound is not null)
             resolvedSurface["exposure_bound"] = exposureBound;
 
         var resolved = new JsonObject { ["spec"] = HookEmitter.SpecVersion };

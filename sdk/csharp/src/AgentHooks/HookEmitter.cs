@@ -193,6 +193,48 @@ public sealed partial class HookEmitter
         return Finalize(basis, point, false, Outcome.Synthesized(HostErrors.ContextInvalid, detail), null, registered).Record;
     }
 
+    /// <summary>
+    /// Records a host self-verdict: a <c>deny</c> the host itself decides for a request it constructed, without
+    /// consulting the bound interceptors, and delivers the record to the configured record sink.
+    /// </summary>
+    /// <param name="request">The wire request the host self-denies; never mutated in place.</param>
+    /// <param name="reason">A reserved <c>host_error:*</c> reason (§11), for example <see cref="HostErrors.StreamingUnsupported" />.</param>
+    /// <param name="detail">Optional payload-free diagnostic detail carried as the verdict message.</param>
+    /// <returns>
+    /// A non-proceeding <see cref="EmitResult" /> whose record carries the self-deny and the request's
+    /// <c>input_identity</c>. A request that fails §4 validation is recorded as a
+    /// <see cref="HostErrors.ContextInvalid" /> deny with <see langword="null" /> identities instead.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><paramref name="reason" /> is not a reserved <c>host_error:*</c> reason.</exception>
+    /// <remarks>
+    /// §12.1 requires this shape when a host cannot assemble a streamed model response, and when an incremental
+    /// host has content no emission evaluated at end of stream: a <c>post_model_call</c> with
+    /// <c>response.finish_reason: "stream_incomplete"</c> and a <see cref="HostErrors.StreamingUnsupported" />
+    /// self-verdict. The verdict is the host's own, so the result never proceeds, in either mode; the host must still
+    /// withhold and not persist the content the request covers.
+    /// </remarks>
+    public EmitResult RecordHostDeny(JsonObject request, string reason, string? detail = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!Draft.HostErrorReasonExtensions.TryParseWire(reason, out _))
+            throw new ArgumentException($"{reason} is not a reserved host_error:* reason (see spec §11)", nameof(reason));
+        var state = (JsonObject)request.DeepClone();
+        var point = Points.Parse(state["interception_point"]);
+        var registered = point is { } p ? _bindings.Count(b => b.Points?.Contains(p) ?? true) : 0;
+        var problem = point is { } q ? RequestProblem(state, q) : "$.interception_point: missing or not one of the eight closed values (see spec §4)";
+        string? inputIdentity = null;
+        if (problem is null)
+        {
+            // The verdict is already a deny, so a provider failure leaves the record unbound rather than changing it.
+            try { inputIdentity = _identity?.Compute(state); }
+            catch (Exception) { }
+        }
+        var outcome = Outcome.Synthesized(problem is null ? reason : HostErrors.ContextInvalid, problem ?? detail);
+        var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, registered);
+        return new(false, state, Verdicts.ToHookVerdict(verdict), record);
+    }
+
     private static string? RequestProblem(JsonObject request, Draft.InterceptionPoint point)
     {
         try { UnicodeValidation.CheckObjectGraph(request); }

@@ -168,6 +168,29 @@ public sealed class DeclarationTests
     }
 
     [Fact]
+    public void ADocumentWithoutASurfaceTakesTheIncrementalHostsStreamingPosture()
+    {
+        const string json = """{"spec":"agent-hooks/draft","bindings":[]}""";
+        var capabilities = new HashSet<Draft.Capability>
+        {
+            Draft.Capability.HostDeclaration, Draft.Capability.ModelCalls, Draft.Capability.IncrementalOutput,
+        };
+        var incremental = new HostSurface(capabilities).WithExposureBound("none");
+
+        var resolved = HookEmitter.FromDeclaration(json, new HostRegistry(incremental)).ResolvedDeclaration!["surface"]!;
+        Assert.False((bool)resolved["buffered_output"]!);
+        Assert.Equal("none", (string?)resolved["exposure_bound"]);
+
+        var unbounded = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(json, new HostRegistry(new HostSurface(capabilities))));
+        Assert.Equal("declaration_error:surface_unsupported", unbounded.Code);
+        Assert.Contains(unbounded.Findings, f => f.Pointer == "/surface/exposure_bound");
+
+        var buffered = HookEmitter.FromDeclaration(json, new HostRegistry()).ResolvedDeclaration!["surface"]!;
+        Assert.True((bool)buffered["buffered_output"]!);
+        Assert.Null(buffered["exposure_bound"]);
+    }
+
+    [Fact]
     public void ResolvedDeclarationPreservesConfigNullAndOptionalMetadata()
     {
         var configs = new List<JsonNode?>();

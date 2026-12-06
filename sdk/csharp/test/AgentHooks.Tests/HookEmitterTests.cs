@@ -188,6 +188,42 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public void HostSelfDeniesSkipInterceptorsAndKeepTheirReason()
+    {
+        var invoked = false;
+        var records = new List<Draft.InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) =>
+            {
+                invoked = true;
+                return Task.FromResult<HookOutcome>(Allow());
+            })
+            .WithMode(Draft.Mode.EvaluateOnly)
+            .WithRecordSink(records.Add)
+            .Build();
+        var request = new JsonObject
+        {
+            ["spec"] = HookEmitter.SpecVersion,
+            ["interception_point"] = "post_model_call",
+            ["timestamp"] = "2026-01-01T00:00:00Z",
+            ["model"] = new JsonObject { ["id"] = "m" },
+            ["response"] = new JsonObject { ["content"] = "partial", ["tool_calls"] = new JsonArray(), ["finish_reason"] = "stream_incomplete" },
+        };
+
+        var result = emitter.RecordHostDeny(request, HostErrors.StreamingUnsupported, "residue at end of stream");
+
+        Assert.False(invoked);
+        Assert.False(result.Proceeds);
+        Assert.Equal((Draft.Decision.Deny, HostErrors.StreamingUnsupported), (result.Record.Verdict.Decision, result.Record.Verdict.Reason!));
+        Assert.NotNull(result.Record.InputIdentity);
+        Assert.Same(result.Record, Assert.Single(records));
+
+        request.Remove("model");
+        Assert.Equal(HostErrors.ContextInvalid, emitter.RecordHostDeny(request, HostErrors.StreamingUnsupported).Record.Verdict.Reason);
+        Assert.Throws<ArgumentException>(() => emitter.RecordHostDeny(request, "ctk:not-reserved"));
+    }
+
+    [Fact]
     public async Task TypedEmissionsTolerateIntegersOutsideTheCanonicalDomain()
     {
         var request = PreToolCall();
