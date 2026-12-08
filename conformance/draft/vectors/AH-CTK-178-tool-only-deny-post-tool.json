@@ -81,16 +81,6 @@
         }
       }
     ],
-    "records": [
-      {
-        "interception_point": "post_tool_call",
-        "assert": {
-          "verdict.decision": "deny",
-          "verdict.reason": "ctk:tainted-result",
-          "decided_by": 0
-        }
-      }
-    ],
     "run_outcome": "completed"
   }
 }

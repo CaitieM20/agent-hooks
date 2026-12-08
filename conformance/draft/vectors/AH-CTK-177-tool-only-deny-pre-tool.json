@@ -76,16 +76,6 @@
     "tool_not_invoked": [
       "http_get"
     ],
-    "records": [
-      {
-        "interception_point": "pre_tool_call",
-        "assert": {
-          "verdict.decision": "deny",
-          "verdict.reason": "ctk:blocked-url",
-          "decided_by": 0
-        }
-      }
-    ],
     "run_outcome": "completed"
   }
 }

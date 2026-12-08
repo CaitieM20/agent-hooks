@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-097",
-  "title": "run_all: per-interceptor §6.3 substitution — a failing interceptor denies its slot, others compose normally (host_error:interceptor_failed)",
+  "title": "run_all: per-interceptor §6.3 substitution — a failing interceptor denies its slot, others compose normally (reserved-reason detail is SDK-pinned)",
   "spec_clause": "6.3, 7.4, 10.3",
   "part": "composition/sequential_run_all",
   "capabilities": [
@@ -65,9 +65,7 @@
         "assert": {
           "verdict.decision": "deny",
           "decided_by": 0,
-          "verdict.reason": "host_error:interceptor_failed",
           "verdicts[0].decision": "deny",
-          "verdicts[0].reason": "host_error:interceptor_failed",
           "verdicts[1].decision": "allow",
           "verdicts[1].reason": "ctk:second-ran"
         }

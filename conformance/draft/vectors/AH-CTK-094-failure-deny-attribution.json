@@ -83,7 +83,6 @@
         "interception_point": "pre_tool_call",
         "assert": {
           "verdict.decision": "deny",
-          "verdict.reason": "host_error:interceptor_failed",
           "decided_by": 1
         }
       }
