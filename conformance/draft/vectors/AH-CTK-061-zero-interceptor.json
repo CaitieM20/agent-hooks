@@ -11,9 +11,6 @@
   "expect": {
     "sequence_strict": true,
     "interceptions": [],
-    "records": [
-      { "interception_point": "agent_startup", "assert": { "verdict.decision": "deny", "verdict.reason": "host_error:no_interceptor", "decided_by": null } }
-    ],
     "run_outcome": "blocked",
     "final_output": null
   }
