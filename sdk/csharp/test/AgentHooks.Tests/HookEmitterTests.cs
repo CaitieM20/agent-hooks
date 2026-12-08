@@ -555,6 +555,24 @@ public sealed class HookEmitterTests
         Assert.False(missingCall.TryGetTarget(out _));
     }
 
+    [Fact]
+    public async Task FirstDenyPureAllowKeepsTheWinningAllowsReason()
+    {
+        HookOutcome AllowBecause(string reason) =>
+            new JsonObject { ["verdict"] = new JsonObject { ["decision"] = "allow", ["reason"] = reason } };
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(AllowBecause("ctk:first")))
+            .Use((_, _) => Task.FromResult(AllowBecause("ctk:second")))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("ctk:first", result.Verdict.Reason);
+        Assert.Equal("ctk:first", result.Record.Verdict.Reason);
+        Assert.Null(ContractSerializer.Serialize(result.Record)["decided_by"]);
+    }
+
     internal static Draft.PreToolCallRequest PreToolCall() =>
         ContractSerializer.Deserialize<Draft.PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 
