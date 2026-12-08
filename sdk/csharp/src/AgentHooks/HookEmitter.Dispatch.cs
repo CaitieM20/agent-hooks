@@ -29,6 +29,7 @@ public sealed partial class HookEmitter
         var slots = new List<JsonObject>();
         var pool = new List<JsonObject>();
         (int Index, JsonObject Verdict)? lastTransform = null;
+        JsonObject? firstAllow = null;
         string? resolvedBy = null;
         bool Truncated(int i) => i + 1 < active.Length;
 
@@ -48,6 +49,7 @@ public sealed partial class HookEmitter
                     return new(Verdicts.WithUnions(c.Verdict, [.. pool, c.Verdict]), Verdicts.IsHostSynthesized(c.Verdict) ? null : i, slots, Truncated(i), "rejection");
                 resolvedBy = "approval";
                 pool.Add(c.Verdict);
+                firstAllow ??= c.Verdict;
                 if (_onApproval == Draft.OnApproval.Stop)
                     return new(Verdicts.WithUnions(c.Verdict, pool), i, slots, Truncated(i), resolvedBy);
             }
@@ -57,9 +59,17 @@ public sealed partial class HookEmitter
                     return new(Verdicts.WithUnions(failure, pool), null, slots, Truncated(i), resolvedBy);
                 lastTransform = (i, v);
             }
+            else
+            {
+                firstAllow ??= v;
+            }
         }
 
-        var (combined, decidedBy) = lastTransform is { } t ? (t.Verdict, (int?)t.Index) : (Verdicts.Allow(), null);
+        // §7.3: the combined verdict is the winner. Among pure allows that is the lowest-index allow (as in
+        // AggregateAsync), so its reason survives; decided_by stays null for a pure-allow combination (§10.3).
+        var (combined, decidedBy) = lastTransform is { } t
+            ? (t.Verdict, (int?)t.Index)
+            : (firstAllow ?? Verdicts.Allow(), null);
         return new(Verdicts.WithUnions(combined, pool), decidedBy, slots, false, resolvedBy);
     }
 
