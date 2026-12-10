@@ -46,7 +46,7 @@ Console.WriteLine();
 var principal = new Principal(Console.Out);
 var emitter = SupportAgentRuntime.CreateEmitter(
     approver, principal, scannerOutage ? new UnavailableSecretDetector() : null);
-var host = new SupportAgentHost(emitter, new SimulatedModel(), new SendEmailTool(), SupportAgentRuntime.SessionId, Console.Out);
+var host = new SupportAgentHost(emitter, new SimulatedModel(), new SendEmailTool(), SupportAgentRuntime.SessionId, SupportAgentRuntime.TraceId, Console.Out);
 var result = await host.RunAsync(input);
 
 Console.WriteLine();

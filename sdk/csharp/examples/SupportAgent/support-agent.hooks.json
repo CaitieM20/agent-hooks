@@ -1,11 +1,11 @@
 {
   "spec": "agent-hooks/0.8",
-  "id": "support-agent",
+  "id": "support-agent-prod",
   "host": { "name": "contoso_host" },
   "configuration": {
     "mode": "enforce",
     "composition": { "profile": "sequential/first_deny", "on_approval": "resume" },
-    "approval": { "resolver": "human" },
+    "approval": { "resolver": "manager-approval" },
     "timeouts": { "interceptor_ms": 5000, "approval_resolver_ms": 300000 },
     "failure": { "on_error": "deny" }
   },
@@ -25,7 +25,7 @@
       "id": "email-policy",
       "kind": "contoso.email_policy",
       "at": ["pre_tool_call"],
-      "config": { "internal_domains": ["contoso.com"] }
+      "config": { "allowed_domains": ["contoso.com"] }
     },
     {
       "id": "secret-scan",

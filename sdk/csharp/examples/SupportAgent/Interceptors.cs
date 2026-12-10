@@ -139,7 +139,7 @@ public sealed class EmailPolicyHook(IReadOnlyCollection<string> internalDomains)
     public const string ExternalRecipient = "email.external_recipient";
 
     public static EmailPolicyHook FromConfig(BindingDefinition binding) => new(
-        binding.Config?["internal_domains"]?.AsArray().Select(d => d!.GetValue<string>()).ToArray() ?? ["contoso.com"]);
+        binding.Config?["allowed_domains"]?.AsArray().Select(d => d!.GetValue<string>()).ToArray() ?? ["contoso.com"]);
 
     public Task<PreToolHookResponse> OnPreToolCallAsync(PreToolCallRequest request, CancellationToken cancellationToken = default)
     {

@@ -55,9 +55,16 @@ public sealed class SupportAgentSessionTests
         Assert.Equal("deny", Str(emailSlot, "decision"));
         Assert.Equal("email.external_recipient", Str(emailSlot, "reason"));
 
-        // One trace per session, one span per interception.
-        Assert.Single(records.Select(r => Str(r, "trace", "trace_id")).Distinct());
-        Assert.Equal(10, records.Select(r => Str(r, "trace", "span_id")).Distinct().Count());
+        // As in the deck: one W3C trace for the session, span ids 1..10, and a timestamp on every record.
+        Assert.All(records, r => Assert.Equal(SupportAgentRuntime.TraceId, Str(r, "trace", "trace_id")));
+        Assert.Equal(Enumerable.Range(1, 10).Select(i => i.ToString("x16")), records.Select(r => Str(r, "trace", "span_id")));
+        Assert.All(records, r => Assert.NotNull(Str(r, "timestamp")));
+
+        // 0.8 records have no session or sequence member; that bookkeeping is only in the host envelope.
+        Assert.All(records, r => Assert.Null(r["session_id"] ?? r["sequence"] ?? r["session"]));
+        var envelope = JsonNode.Parse(result.Audit[4].ToJsonLine())!["host_envelope"]!;
+        Assert.Equal("s-42", Str(envelope, "session_id"));
+        Assert.Equal(4, envelope["sequence"]!.GetValue<int>());
     }
 
     [Fact]
@@ -138,7 +145,7 @@ public sealed class SupportAgentSessionTests
             .AddHookKind("contoso.pii_redactor", _ => new PiiRedactorHook())
             .AddHookKind("contoso.email_policy", EmailPolicyHook.FromConfig)
             .AddHookKind("contoso.secret_scan", _ => new SecretScanHook(new RegexSecretDetector()))
-            .AddApprovalResolver("human", new ScriptedApprover(ScriptedDecision.Approve));
+            .AddApprovalResolver(SupportAgentRuntime.ApprovalResolver, new ScriptedApprover(ScriptedDecision.Approve));
 
         var error = Assert.Throws<DeclarationException>(
             () => HookEmitter.FromDeclarationFile(SupportAgentRuntime.DefaultDeclarationPath, registry));
@@ -165,7 +172,7 @@ public sealed class SupportAgentSessionTests
         {
             Approver = new OrderingApprover(new ScriptedApprover(decision), Tool);
             var emitter = SupportAgentRuntime.CreateEmitter(Approver, Principal, detector);
-            Host = new SupportAgentHost(emitter, Model, Tool, SupportAgentRuntime.SessionId, TextWriter.Null);
+            Host = new SupportAgentHost(emitter, Model, Tool, SupportAgentRuntime.SessionId, SupportAgentRuntime.TraceId, TextWriter.Null);
         }
 
         public SimulatedModel Model { get; } = new();

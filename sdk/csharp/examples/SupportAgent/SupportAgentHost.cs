@@ -1,7 +1,5 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ResponsibleAI.AgentHooks;
@@ -9,15 +7,15 @@ using ResponsibleAI.AgentHooks;
 namespace Contoso.SupportAgent;
 
 /// <summary>
-/// One audit-log line: the SDK's payload-free <see cref="InterceptionRecord" /> wrapped in the host's own correlation
-/// envelope. Agent Hooks 0.8 removed session and sequence from contexts and records, so the host keeps them here.
+/// One audit-log line: the SDK's payload-free <see cref="InterceptionRecord" /> next to a <c>host_envelope</c> holding the
+/// host's own bookkeeping. Agent Hooks 0.8 has no session or sequence member in requests or records (only
+/// <c>timestamp</c> and an optional <c>trace</c>), so the session id and emission counter live outside the record.
 /// </summary>
 public sealed record AuditEntry(string SessionId, int Sequence, InterceptionRecord Record)
 {
     public string ToJsonLine() => new JsonObject
     {
-        ["session_id"] = SessionId,
-        ["sequence"] = Sequence,
+        ["host_envelope"] = new JsonObject { ["session_id"] = SessionId, ["sequence"] = Sequence },
         ["record"] = HookSerializer.Serialize(Record),
     }.ToJsonString();
 }
@@ -49,13 +47,13 @@ public sealed class SupportAgentHost(
     IChatModel model,
     SendEmailTool sendEmail,
     string sessionId,
+    string traceId,
     TextWriter log,
     Func<DateTimeOffset>? clock = null)
 {
     private const int MaxModelTurns = 4;
 
     private readonly List<AuditEntry> _audit = [];
-    private readonly string _traceId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionId)))[..32].ToLowerInvariant();
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
     private int _sequence;
     private int _toolCalls;
@@ -199,13 +197,15 @@ public sealed class SupportAgentHost(
         return (released.ValueKind == JsonValueKind.String ? released.GetString() : released.GetRawText(), null);
     }
 
-    // SDK FRICTION: the generated request types share no interface for timestamp/trace, so each call site sets them.
+    // SDK FRICTION: the request types do share IAgentContext, but it is an empty marker interface with no Timestamp or
+    // Trace, so a generic helper cannot set them; each call site does it through this factory lambda.
     private async Task<EmitResult<T>> EmitAsync<T>(Func<DateTimeOffset, HookTraceContext, T> create, CancellationToken ct)
         where T : class
     {
         var sequence = _sequence++;
-        // v0.8 contexts carry no session or sequence; W3C trace ids are the only on-the-wire correlation (§4.1).
-        var request = create(_clock(), new HookTraceContext { TraceId = _traceId, SpanId = (sequence + 1).ToString("x16") });
+        // 0.8 contexts carry no session or sequence; timestamp and the W3C trace are the on-the-wire correlation (§4.1).
+        // As in the deck: one trace id for the session, span ids 1..10 for emissions #0..#9.
+        var request = create(_clock(), new HookTraceContext { TraceId = traceId, SpanId = (sequence + 1).ToString("x16") });
 
         var result = await emitter.EmitAsync(request, ct);
         var entry = new AuditEntry(sessionId, sequence, result.Record);

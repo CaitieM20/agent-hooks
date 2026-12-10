@@ -1,10 +1,19 @@
 # Support agent: one session, ten interceptions (C#)
 
 A runnable host and set of interceptors for the walkthrough in the
-*agent-hooks walkthrough deck* ("One session, ten interceptions"). They are built on
-the v0.8 .NET SDK (`ResponsibleAI.AgentHooks`).
+[agent-hooks walkthrough deck](https://github.com/CaitieM20/agent-hooks/blob/docs/agent-hooks-html-walkthrough/docs/presentations/agent-hooks-walkthrough-deck.html) ("One session, ten interceptions",
+[PR #17](https://github.com/CaitieM20/agent-hooks/pull/17)). They are built on
+the v0.8 .NET SDK (`ResponsibleAI.AgentHooks`) and follow the deck's 0.8 framing:
 
-The user asks a fictional support agent (`contoso_host`, session `s-42`):
+- Every request carries the 0.8 core (`spec: "agent-hooks/0.8"`, `interception_point`,
+  `timestamp`) plus an optional W3C `trace`. The host uses the deck's trace id,
+  `4bf92f3577b34da6a3ce929d0e0e4736`, with span ids `…0001` to `…000a` for emissions #0 to #9.
+- There is no `session`, `sequence` or `agent` member on the wire or in records. The session id
+  `s-42` and the emission numbers #0–#9 are **host bookkeeping**: the audit log writes them in a
+  separate `host_envelope` next to each SDK record.
+- Timestamps come from the wall clock, so they differ from the deck's illustrative values.
+
+The user asks a fictional support agent (`contoso_host`, host session `s-42`):
 
 > Send Q3 forecast to sam@fabrikam.com. SSN 123-45-6789
 
@@ -21,7 +30,7 @@ human approves it, sends it, and writes one interception record per hook.
 | Interceptors: budget, PII redactor, email policy, secret scanner | **Real logic, demo-grade**. The PII and secret checks are simple regexes and **are not production security controls**. |
 | Model (`example-model`) | **Simulated.** It is deterministic: it parses "send X to address" and asks for `send_email`. No LLM, no credentials. |
 | `send_email` tool | **Simulated.** It writes to an in-memory outbox and returns `{status:"sent", message_id:"m-981"}`. No email is sent. |
-| Approver `human` | **Interactive** by default (`ConsoleApprover` prompts on stdin). The `--approver approve/reject/unresolved` options and the tests use a **scripted** approver that is labelled as such. |
+| Approver `manager-approval` | **Interactive** by default (`ConsoleApprover` prompts on stdin). The `--approver approve/reject/unresolved` options and the tests use a **scripted** approver that is labelled as such. |
 
 ## Run it
 
@@ -55,15 +64,29 @@ dotnet test examples/SupportAgent.Tests
 10 records written for session s-42.
 ```
 
+Each `--audit` line is one host envelope plus the SDK's record (record #4 shown, wrapped; the
+identities cover the whole context, including `timestamp`, so they change on every run):
+
+```json
+{"host_envelope":{"session_id":"s-42","sequence":4},
+ "record":{"interception_point":"pre_tool_call","mode":"enforce","verdict":{"decision":"allow"},
+  "input_identity":"sha256:…","enforced_identity":"sha256:…","identity_provider":"jcs-sha256",
+  "timestamp":"…","trace":{"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"0000000000000005"},
+  "decided_by":null,"composition":{"profile":"sequential/first_deny","on_approval":"resume"},
+  "verdicts":[{"index":0,"decision":"allow","name":"budget"},
+              {"index":1,"decision":"deny","reason":"email.external_recipient","name":"email-policy"}],
+  "fold_truncated":false,"resolved_by":"approval","interceptors_registered":2}}
+```
+
 ## Mapping to the deck
 
-| Seq | Point | Bindings (declaration order) | What happens |
+| # (host) | Point | Bindings (declaration order) | What happens |
 |---|---|---|---|
 | 0 | `agent_startup` | budget | allow |
 | 1 | `input` | budget, pii | pii returns `transform`, replacing the whole input with SSN → `[REDACTED]`. The SDK validates and folds it, and the host forwards `result.Request`. |
 | 2 | `pre_model_call` | budget | allow. The model receives the redacted message only. |
 | 3 | `post_model_call` | pii | allow. The model requests `send_email` (`c1`, to `sam@fabrikam.com`). |
-| 4 | `pre_tool_call` | budget, email-policy | email-policy returns a liftable deny `email.external_recipient`. The SDK consults the `human` resolver, which approves and echoes the context identity. The combined verdict is allow with `resolved_by: approval`. |
+| 4 | `pre_tool_call` | budget, email-policy | email-policy returns a liftable deny `email.external_recipient`. The SDK consults the `manager-approval` resolver, which approves and echoes the context identity. The combined verdict is allow with `resolved_by: approval`. |
 | 5 | `post_tool_call` | budget, secret-scan | allow. The result is `{status:"sent", message_id:"m-981"}`. |
 | 6 | `pre_model_call` | budget | allow. The conversation now includes the tool message for `c1`. |
 | 7 | `post_model_call` | pii | allow: "Done. I sent the Q3 forecast to Sam." (`finish_reason: stop`). |
@@ -74,8 +97,9 @@ dotnet test examples/SupportAgent.Tests
 
 The tests in [`SupportAgent.Tests`](../SupportAgent.Tests) cover the following:
 
-- **Happy path.** Ten records in sequence 0–9, one transform, and one approval that happens
-  before the email is sent. The model never sees the SSN.
+- **Happy path.** Ten records (host emissions #0–#9), one transform, and one approval that happens
+  before the email is sent. The model never sees the SSN. Every record carries a timestamp and the
+  deck's trace id with span ids 1–10, and none carries a session or sequence member.
 - **Records.** Records do not contain the SSN, the address, the body or the tool result.
 - **Fail closed.** Rejection, `unresolved`, a resolver that throws, and an identity mismatch each
   produce 9 records. The tool never runs and no `post_tool_call` is emitted.
@@ -88,12 +112,16 @@ The tests in [`SupportAgent.Tests`](../SupportAgent.Tests) cover the following:
 
 ## Differences from the deck (v0.8 is authoritative)
 
-- **No `sequence` or `session` in contexts or records.** v0.8 removed them (CHANGELOG, P-270),
-  and spec §4.1 forbids putting identity claims in `metadata`. The host wraps each SDK record in
-  its own envelope, `{session_id, sequence, record}` (`AuditEntry`), and correlates on the wire
-  with a W3C `trace` (one trace id per session, one span per interception).
-- **Record #4 shows `decided_by: null` and no approval reason.** The deck shows
-  `decided_by: 1` and `reason: manager_approved`. See SDK finding 1.
+The deck now matches 0.8 (no `session`, `sequence` or `agent` on the wire; `timestamp` and
+`trace` instead). Remaining differences:
+
+- **Record #4 shows `decided_by: null` and no approval reason.** The deck follows spec §7.6 and
+  shows `decided_by: 1` with `verdict.reason: "manager_approved"`. The SDK does not. See SDK
+  finding 1.
+- **Host envelope.** The deck's "Session s-42" and "#0–#9" labels are host bookkeeping. This host
+  writes them as `host_envelope: {session_id, sequence}` beside the record (`AuditEntry`), never
+  inside it.
+- **Timestamps** are real wall-clock times, not the deck's illustrative `2026-05-12T14:03:…` values.
 - **The deck's draft API names are not used.** This sample uses the v0.8 SDK surface:
   `I*Hook` interfaces, `*HookResponse` factories, `IApprovalResolver`, `HostRegistry` and
   declaration files.
@@ -120,7 +148,7 @@ These are SDK or spec issues, not choices made by this sample, unless a finding 
    - A resolver UI has to dig them out by hand (see `ConsoleApprover.Member`).
 3. **Tool-call conversations are untyped.**
    - `ModelMessage` has only `Role` and `Content`. `tool_call_id` and assistant `tool_calls` go
-     through `AdditionalProperties`, which is the only way to model the deck's seq 6.
+     through `AdditionalProperties`, which is the only way to model the deck's emission #6.
 4. **Builder and declaration paths treat a missing notifier differently.**
    - With the builder, `OnError.Continue` without `OnControlFailure` silently stays fail-closed.
      This is documented in `HookEmitterBuilder.cs` ~L256.
@@ -129,9 +157,11 @@ These are SDK or spec issues, not choices made by this sample, unless a finding 
      notifier").
    - Hosts that switch between the two paths get different outcomes. The notifier must be
      registered on the `HostRegistry` before `FromDeclarationFile`.
-5. **There is no common request interface.**
-   - Every request type redeclares `Timestamp` and `Trace`, so a generic emit helper cannot set
-     them. The host uses a factory lambda per call site instead.
+5. **The common request interface is empty.**
+   - All eight request types implement `IAgentContext`, but it is an empty marker interface. It
+     does not expose the 0.8 core members (`Timestamp`, `Trace`), and every request type
+     redeclares them, so a generic emit helper cannot set them. The host uses a factory lambda per
+     call site instead.
 6. **Records carry no host correlation.**
    - The record sink receives the `InterceptionRecord` without any host-supplied key, so a sink
      cannot attribute records to a session.
