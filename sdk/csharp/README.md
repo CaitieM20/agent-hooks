@@ -194,6 +194,12 @@ mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
 `surface` keeps its own rules: `buffered_output` defaults to `true`, and
 `false` requires an explicit `exposure_bound`.
 
+## Example
+
+[`examples/SupportAgent`](examples/SupportAgent/README.md) is a runnable host and set of
+interceptors for the walkthrough deck's "one session, ten interceptions". It loads a
+declaration file and runs a human approval step; the model and tool are simulated.
+
 ## Development
 
 ```bash
