@@ -1,0 +1,37 @@
+{
+  "spec": "agent-hooks/0.8",
+  "id": "support-agent-prod",
+  "host": { "name": "contoso_host" },
+  "configuration": {
+    "mode": "enforce",
+    "composition": { "profile": "sequential/first_deny", "on_approval": "resume" },
+    "approval": { "resolver": "manager-approval" },
+    "timeouts": { "interceptor_ms": 5000, "approval_resolver_ms": 300000 },
+    "failure": { "on_error": "deny" }
+  },
+  "bindings": [
+    {
+      "id": "budget",
+      "kind": "contoso.budget",
+      "at": ["agent_startup", "input", "pre_model_call", "pre_tool_call", "post_tool_call", "output", "agent_shutdown"],
+      "config": { "max_model_calls": 4, "max_tool_calls": 2 }
+    },
+    {
+      "id": "pii",
+      "kind": "contoso.pii_redactor",
+      "at": ["input", "post_model_call", "output"]
+    },
+    {
+      "id": "email-policy",
+      "kind": "contoso.email_policy",
+      "at": ["pre_tool_call"],
+      "config": { "allowed_domains": ["contoso.com"] }
+    },
+    {
+      "id": "secret-scan",
+      "kind": "contoso.secret_scan",
+      "at": ["post_tool_call"],
+      "on_error": "continue"
+    }
+  ]
+}

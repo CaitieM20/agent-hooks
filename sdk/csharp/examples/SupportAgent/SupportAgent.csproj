@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Contoso.SupportAgent</RootNamespace>
+    <AssemblyName>Contoso.SupportAgent</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/AgentHooks/AgentHooks.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="support-agent.hooks.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

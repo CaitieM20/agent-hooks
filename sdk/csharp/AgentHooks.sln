@@ -8,6 +8,12 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{F8EA4720-9
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentHooks.Tests", "test\AgentHooks.Tests\AgentHooks.Tests.csproj", "{C2F27E0E-7859-40C4-94EE-28E7EB57A919}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "examples", "examples", "{B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SupportAgent", "examples\SupportAgent\SupportAgent.csproj", "{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SupportAgent.Tests", "examples\SupportAgent.Tests\SupportAgent.Tests.csproj", "{827D7C42-6D30-4721-800B-ED697088C41F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,8 +32,18 @@ Global
 		{C2F27E0E-7859-40C4-94EE-28E7EB57A919}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C2F27E0E-7859-40C4-94EE-28E7EB57A919}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C2F27E0E-7859-40C4-94EE-28E7EB57A919}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{827D7C42-6D30-4721-800B-ED697088C41F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{827D7C42-6D30-4721-800B-ED697088C41F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{827D7C42-6D30-4721-800B-ED697088C41F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{827D7C42-6D30-4721-800B-ED697088C41F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{C2F27E0E-7859-40C4-94EE-28E7EB57A919} = {F8EA4720-968C-4B42-8B85-5F42E352DDCD}
+		{E99F839C-DA0B-47A1-AB4E-B8B6EB2FF47E} = {B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}
+		{827D7C42-6D30-4721-800B-ED697088C41F} = {B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}
 	EndGlobalSection
 EndGlobal
