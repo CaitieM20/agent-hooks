@@ -349,9 +349,9 @@ body.show-help .help { display: grid; }
   </div>
   <div class="foot" style="justify-content:flex-end"><span>Agent Hooks</span></div>
   <aside class="notes">
-    <p>Agent Hooks is a draft specification for one thing: a stable contract between the software that runs an AI agent (the <b>host</b>) and the controls that govern it (the <b>interceptors</b>).</p>
+    <p>Agent Hooks (v0.8) is a specification for one thing: a stable contract between the software that runs an AI agent (the <b>host</b>) and the controls that govern it (the <b>interceptors</b>).</p>
     <p>The main deck covers the problem, interception points, verdicts, interceptor composition, and audit records. After slide 12, the Appendix divider introduces developer reference material.</p>
-    <p class="small muted">Spec: AGENT-HOOKS-DRAFT.md &sect;1 Introduction.</p>
+    <p class="small muted">Spec: AGENT-HOOKS-0.8.md &sect;1 Introduction.</p>
   </aside>
 </section>
 
@@ -461,7 +461,7 @@ body.show-help .help { display: grid; }
     <p>The spec fixes eight points with a required order. <code>agent_startup</code> comes first and <code>agent_shutdown</code> last. Each <code>input</code> precedes the model and tool calls it causes, and each pre is paired with exactly one post unless it was blocked.</p>
     <p>The tool loop shows that every requested tool is bracketed by <code>pre_tool_call</code> and <code>post_tool_call</code>, and then control returns to the model.</p>
     <p>Startup and shutdown can only allow or deny.</p>
-    <p class="small muted">Spec: &sect;3 Interception points (ordering &sect;3.1, subsetting &sect;3.2), &sect;5.2 Transforms.</p>
+    <p class="small muted">Spec: &sect;3 Interception points (ordering &sect;3.1, subsetting &sect;3.2), &sect;5.1.2.4 Transform verdict.</p>
   </aside>
 </section>
 
@@ -505,7 +505,7 @@ body.show-help .help { display: grid; }
   <aside class="notes">
     <p>The decision set is intentionally small. <b>Allow</b> proceeds as-is. <b>Deny</b> blocks. <b>Transform</b> proceeds with exactly one member replaced: the bare member for that point, such as <code>args</code> here at <code>pre_tool_call</code>.</p>
     <p>Optional members carry the why: a machine reason, a human message, warnings, bounded evidence, and labels. A malformed verdict is treated as a deny with <code>host_error:verdict_invalid</code>.</p>
-    <p class="small muted">Spec: &sect;5.1 Verdict, &sect;5.1.2 data types, &sect;5.2 Transforms, &sect;5.3 Evidence, &sect;5.4 Result labels.</p>
+    <p class="small muted">Spec: &sect;5.1 Verdict, &sect;5.1.2 data types (&sect;5.1.2.4 transform), &sect;5.2 hook-specific responses, &sect;5.3 Evidence, &sect;5.4 Result labels.</p>
   </aside>
 </section>
 
@@ -602,7 +602,7 @@ body.show-help .help { display: grid; }
     <p><b>Allow:</b> the agent asks to email an internal recipient. The host pauses at <code>pre_tool_call</code> and sends the request to the interceptor, which returns allow. The host then calls <code>send_email</code>. The result flows through <code>post_tool_call</code> and back to the agent.</p>
     <p><b>Deny:</b> the recipient is external, so the interceptor returns deny with a machine-readable reason such as <code>email.external_recipient</code>. The host must not call the tool and must not emit <code>post_tool_call</code> for it. The agent loop continues as if the action failed, for example by surfacing a tool error to the model, unless the host ends the turn.</p>
     <p>The interceptor never touches the tool. Enforcement is the host's job, which is why the verdict is binding rather than advisory.</p>
-    <p class="small muted">Illustrative tool, recipients, and reason. Spec: &sect;5.1 Verdict, &sect;6.1 Verdict enforcement, &sect;6.2 Block propagation.</p>
+    <p class="small muted">Illustrative tool, recipients, and reason. Spec: &sect;5.1 Verdict, &sect;6 Host obligations, &sect;6.2 Block propagation.</p>
   </aside>
 </section>
 
@@ -656,7 +656,7 @@ body.show-help .help { display: grid; }
     <p>Start inside the host, as in the allow/deny example. The agent asks to send a refund notice to Sam. At <code>pre_tool_call</code> the email has not been sent: the host passes the proposed call to the redactor.</p>
     <p>Compare the two argument sets. The redactor returns a transform with the same <code>to</code> and a new <code>body</code>. At this hook <code>transform.args</code> replaces all of <code>tool_call.args</code>, so the redactor includes the recipient even though it has not changed. The tool name and call ID stay the same.</p>
     <p>Advance to show what runs. In this example the host enforces the verdict: it validates the candidate request, replaces the arguments, and calls <code>send_email</code> once. The interceptor does not send anything, and the original account number never reaches the tool.</p>
-    <p class="small muted">Spec: &sect;5.1.2.4 Transform Verdict, &sect;5.2 hook responses, &sect;6.1 verdict enforcement.</p>
+    <p class="small muted">Spec: &sect;5.1.2.4 Transform Verdict, &sect;5.2 hook-specific responses, &sect;6 host obligations.</p>
   </aside>
 </section>
 
@@ -779,7 +779,7 @@ body.show-help .help { display: grid; }
     <p>This diagram uses parallel/strictest. Severity aggregation ranks deny, liftable deny, transform, then allow. Here the email policy's liftable deny wins. Losing transforms are not applied, including after approval. First-deny and unanimous have their own rules, covered next.</p>
     <p>Metadata is unioned: warnings from every verdict, result labels from the permit verdicts.</p>
     <p>Two policies are explicitly rejected. Quorum lets n&minus;k controls be silently overridden. Most-permissive-wins lets one permissive interceptor bypass every other control.</p>
-    <p class="small muted">Spec: &sect;5.1 severity, &sect;7.2 profiles, &sect;7.3 aggregation.</p>
+    <p class="small muted">Spec: &sect;5.1.1 severity, &sect;7.2 profiles, &sect;7.3 aggregation.</p>
   </aside>
 </section>
 
@@ -866,7 +866,7 @@ body.show-help .help { display: grid; }
 <section class="slide" data-title="End to end">
   <div class="kicker">Walkthrough</div>
   <h2>One session, ten interceptions</h2>
-  <p class="lede" style="margin-top:6px">A fictional support agent emails a forecast. Press &rarr; to step through the hooks; request snippets omit shared fields.</p>
+  <p class="lede" style="margin-top:6px">A fictional support agent emails a forecast. Press &rarr; to step through the hooks; snippets abbreviate trace ids.</p>
   <div class="body col" style="gap:16px; margin-top:16px">
     <svg width="1152" height="66" viewBox="0 0 1152 66" role="img" aria-label="Timeline of ten interception points in session s-42">
       <!-- node 0 -->
@@ -959,27 +959,29 @@ body.show-help .help { display: grid; }
 
       <!-- step 1 -->
       <div class="e2e" data-step="1" data-until="1">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 0</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #0</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:00.000Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000001" },
 » "interception_point": "agent_startup",
-  "sequence": 0,
-  "agent": { "id": "support-agent", "framework": "contoso_host" },
-  "session": { "id": "s-42" },
   "agent_init": { "tools_registered": ["send_email"] }
 }</pre></div>
         <div class="col" style="gap:8px"><div class="label">Interceptors at this point</div>
           <div class="vrow"><span><span class="idx">0</span>budget</span><span class="v v-allow">allow</span></div>
           <div class="label" style="margin-top:8px">Combined</div><div><span class="v v-allow v-lg">allow</span></div></div>
         <div class="col" style="gap:6px"><div class="label">Host</div><ul class="list tight">
-          <li>Session s-42 opens</li><li>Startup can allow or deny, never transform</li><li>Record #0 written</li></ul></div>
+          <li>Session s-42 opens (host-side; not a wire field)</li><li>Startup can allow or deny, never transform</li><li>Record #0 written</li></ul></div>
       </div>
 
       <!-- step 2 -->
       <div class="e2e" data-step="2" data-until="2">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 1</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #1</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:00.120Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000002" },
   "interception_point": "input",
-  "sequence": 1,
   "input": {
     "role": "user",
 »   "content": "Send Q3 forecast to sam@fabrikam.com. SSN 123-45-6789"
@@ -987,7 +989,7 @@ body.show-help .help { display: grid; }
 }</pre></div>
         <div class="col" style="gap:8px"><div class="label">Interceptors at this point</div>
           <div class="vrow"><span><span class="idx">0</span>budget</span><span class="v v-allow">allow</span></div>
-          <div class="vrow"><span><span class="idx">1</span>pii<span class="why">input.content: "&hellip; SSN [REDACTED]"</span></span><span class="v v-xf">transform</span></div>
+          <div class="vrow"><span><span class="idx">1</span>pii<span class="why">transform.input (whole member): SSN &rarr; [REDACTED]</span></span><span class="v v-xf">transform</span></div>
           <div class="label" style="margin-top:8px">Combined</div><div><span class="v v-xf v-lg">transform</span></div></div>
         <div class="col" style="gap:6px"><div class="label">Host</div><ul class="list tight">
           <li>Replaces <code>input</code> before downstream model processing</li><li>The model never receives the SSN in this example</li><li>Record #1: content-derived identities differ</li></ul></div>
@@ -995,10 +997,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 3 -->
       <div class="e2e" data-step="3" data-until="3">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 2</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #2</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:00.180Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000003" },
   "interception_point": "pre_model_call",
-  "sequence": 2,
   "model": { "id": "example-model" },
   "messages": [
     { "role": "user",
@@ -1014,10 +1018,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 4 -->
       <div class="e2e" data-step="4" data-until="4">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 3</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #3</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:02.410Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000004" },
   "interception_point": "post_model_call",
-  "sequence": 3,
   "model": { "id": "example-model" },
   "response": {
     "content": "",
@@ -1035,10 +1041,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 5 -->
       <div class="e2e" data-step="5" data-until="5">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 4</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #4</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:02.470Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000005" },
   "interception_point": "pre_tool_call",
-  "sequence": 4,
   "tool_call": {
     "id": "c1",
     "name": "send_email",
@@ -1056,10 +1064,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 6 -->
       <div class="e2e" data-step="6" data-until="6">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 5</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #5</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:07.900Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000006" },
   "interception_point": "post_tool_call",
-  "sequence": 5,
   "tool_call": { "id": "c1", "name": "send_email", "args": { ... } },
   "tool_result": {
 »   "value": { "status": "sent", "message_id": "m-981" },
@@ -1076,10 +1086,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 7 -->
       <div class="e2e" data-step="7" data-until="7">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 6</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #6</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:07.950Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000007" },
   "interception_point": "pre_model_call",
-  "sequence": 6,
   "model": { "id": "example-model" },
   "messages": [
     // Earlier redacted conversation omitted.
@@ -1096,10 +1108,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 8 -->
       <div class="e2e" data-step="8" data-until="8">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 7</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #7</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:08.820Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000008" },
   "interception_point": "post_model_call",
-  "sequence": 7,
   "model": { "id": "example-model" },
   "response": {
 »   "content": "Done. I sent the Q3 forecast to Sam.",
@@ -1116,10 +1130,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 9 -->
       <div class="e2e" data-step="9" data-until="9">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 8</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #8</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:08.880Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000009" },
   "interception_point": "output",
-  "sequence": 8,
   "output": {
 »   "content": "Done. I sent the Q3 forecast to Sam."
   }
@@ -1134,10 +1150,12 @@ body.show-help .help { display: grid; }
 
       <!-- step 10 -->
       <div class="e2e" data-step="10" data-until="10">
-        <div class="col" style="gap:6px"><div class="label">Request &middot; sequence 9</div>
+        <div class="col" style="gap:6px"><div class="label">Request &middot; host emission #9</div>
 <pre class="code xs">{
+  "spec": "agent-hooks/0.8",
+  "timestamp": "2026-05-12T14:03:09.000Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "000000000000000a" },
   "interception_point": "agent_shutdown",
-  "sequence": 9,
   "summary": {
     "reason": "completed",
 »   "tool_calls": 1,
@@ -1149,7 +1167,7 @@ body.show-help .help { display: grid; }
           <div class="vrow"><span><span class="idx">0</span>budget</span><span class="v v-allow">allow</span></div>
           <div class="label" style="margin-top:8px">Combined</div><div><span class="v v-allow v-lg">allow</span></div></div>
         <div class="col" style="gap:6px"><div class="label">Host</div><ul class="list tight">
-          <li>The session closes</li><li>10 records, sequence 0&ndash;9, one transform, one approval</li><li>No transforms or approvals at shutdown</li></ul></div>
+          <li>The session closes</li><li>10 records (host emissions #0&ndash;9), one transform, one approval</li><li>No transforms or approvals at shutdown</li></ul></div>
       </div>
       <div class="grid g3" data-step="11">
         <div class="card">
@@ -1180,7 +1198,8 @@ body.show-help .help { display: grid; }
     <p><b>#2 and #6:</b> budget checks happen before the model generates tokens. <b>#3 and #7:</b> pii checks the generated model response. Each pre-model and post-model hook has its own step and record.</p>
     <p><b>#1:</b> pii transforms the input, so the SSN never reaches the model. <b>#4:</b> email-policy returns a liftable deny for an external recipient. A human reviewer approves the email, and the host sends it. Everything else allows.</p>
     <p>Every step writes one record. We'll come back to record #4 on the audit records slide.</p>
-    <p class="small muted">Spec: &sect;3.1 ordering, &sect;4 contexts, &sect;5.2 transforms, &sect;7.4 sequential profiles, &sect;9 approval seam.</p>
+    <p><b>Wire shape (0.8):</b> each request carries <code>spec</code>, <code>interception_point</code>, <code>timestamp</code>, an optional W3C <code>trace</code> (here one trace id, <code>4bf92f3577b34da6a3ce929d0e0e4736</code>, with span ids 1&ndash;10), and the point&rsquo;s own payload. There is no session, sequence, or agent member on the wire: 0.8 removed them. The emission numbers #0&ndash;9 and the session id s-42 are the host&rsquo;s own bookkeeping.</p>
+    <p class="small muted">Spec: &sect;3.1 ordering, &sect;4.1 required core, &sect;4.2 per-hook fields, &sect;5.1.2.4 transform verdict, &sect;7.4 sequential profiles, &sect;7.6 approval substitution, &sect;9 approval seam.</p>
   </aside>
 </section>
 
@@ -1188,11 +1207,11 @@ body.show-help .help { display: grid; }
 <section class="slide" data-title="Audit records">
   <div class="kicker">Interception &amp; audit records</div>
   <h2>One record per interception</h2>
-  <p class="lede">Every hook emission produces a decision record, correlated by session and sequence, without copying request or replacement payloads.</p>
+  <p class="lede">Every hook emission produces a decision record, correlated by timestamp and optional trace, without copying request or replacement payloads.</p>
   <div class="body row" style="gap:24px; align-items:flex-start">
     <div class="stack" style="width:340px; flex:none">
       <div class="col" style="gap:4px" data-until="0">
-        <div class="label">Session s-42</div>
+        <div class="label">Session s-42 (host bookkeeping)</div>
         <div class="vrow sm"><span><span class="idx">#0</span><span class="mono">agent_startup</span></span><span class="v v-allow sm">allow</span></div>
         <div class="vrow sm"><span><span class="idx">#1</span><span class="mono">input</span></span><span class="v v-xf sm">transform</span></div>
         <div class="vrow sm"><span><span class="idx">#2</span><span class="mono">pre_model_call</span></span><span class="v v-allow sm">allow</span></div>
@@ -1212,7 +1231,7 @@ body.show-help .help { display: grid; }
             <li>Per-control summaries where required</li>
             <li>Composition settings and approval outcome</li>
             <li>Optional before/after content identities</li>
-            <li>Session, sequence, and optional trace IDs</li>
+            <li>Timestamp and optional trace IDs</li>
           </ul>
         </div>
         <div class="card soft-card" style="padding:14px 16px">
@@ -1234,8 +1253,8 @@ body.show-help .help { display: grid; }
   "input_identity": "sha256:9f2c…41ad",
   "enforced_identity": "sha256:9f2c…41ad",
   "identity_provider": "jcs-sha256",
-  "session_id": "s-42",
-  "sequence": 4,
+  "timestamp": "2026-05-12T14:03:02.470Z",
+  "trace": { "trace_id": "4bf92f35…4736", "span_id": "0000000000000005" },
   "decided_by": 1,
   "composition": { "profile": "sequential/first_deny", "on_approval": "resume" },
   "verdicts": [
@@ -1251,7 +1270,8 @@ body.show-help .help { display: grid; }
   </div>
   <div class="foot"><span class="area">Interception &amp; audit records</span><span>Agent Hooks</span></div>
   <aside class="notes">
-    <p>Here's record #4 from the walkthrough. It shows the combined allow, that it came from resolving the deny at index 1 through approval, the composition settings that were in force, and a summary of each interceptor's verdict.</p>
+    <p>Here's record #4 from the walkthrough. It shows the combined allow (the approver&rsquo;s resolution verdict), that it came from resolving the deny at index 1 through approval (<code>decided_by</code> stays 1, &sect;7.6), the composition settings that were in force, and a summary of each interceptor's verdict.</p>
+    <p>A 0.8 record has no session id or sequence number. It carries <code>timestamp</code> and the request&rsquo;s optional <code>trace</code>; a host that wants per-session ordering keeps that in its own envelope around the record.</p>
     <p>Here the host uses content-derived identities. The displayed hashes are abbreviated illustrations. Identity is optional and may use a different provider or be null. A matching content-derived identity links decisions to content without storing that content.</p>
     <p>The projected record drops context and transform payloads, strips approval details, and bounds messages and evidence. This does not sanitize sensitive information an interceptor deliberately puts into metadata.</p>
     <p>Per-interceptor summaries are required in run-all and parallel profiles, and whenever a failure is substituted with allow; otherwise they are optional in first-deny. Host failures before a request can be emitted must fail the action closed in enforce mode, but their records are recommended, so this is not a guarantee of gap-free auditing.</p>
@@ -1290,11 +1310,11 @@ body.show-help .help { display: grid; }
       <div class="col" style="gap:8px; min-width:0">
         <div class="row center" style="gap:10px"><span class="arrow-label">Request</span><div class="arrow-r"></div><span class="small soft">host &rarr; interceptor</span></div>
 <pre class="code sm">{
-  "spec": "agent-hooks/draft",
+  "spec": "agent-hooks/0.8",
 » "interception_point": "pre_tool_call",
-  "sequence": 4,
-  "agent": { "id": "support-agent", "framework": "contoso_host" },
-  "session": { "id": "s-42" },
+  "timestamp": "2026-05-12T14:03:02.470Z",
+  "trace": { "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+             "span_id": "0000000000000005" },
   "tool_call": {
     "id": "c1",
     "name": "send_email",
@@ -1397,7 +1417,7 @@ body.show-help .help { display: grid; }
   <div class="body grid g2" style="align-items:start">
     <div class="card col" style="gap:10px">
       <div class="label">Sessions</div>
-      <h3>Ordered by <code>sequence</code></h3>
+      <h3>Ordered by the host</h3>
       <svg width="528" height="180" viewBox="0 0 333 128" role="img" aria-label="Ten ordered interception points within one session">
         <line class="ln" x1="10" y1="56" x2="323" y2="56"/>
         <circle class="dot-accent" cx="16" cy="56" r="7"/>
@@ -1411,11 +1431,11 @@ body.show-help .help { display: grid; }
           <text x="16" y="82">0</text><text x="49" y="82">1</text><text x="83" y="82">2</text><text x="116" y="82">3</text><text x="150" y="82">4</text>
           <text x="183" y="82">5</text><text x="216" y="82">6</text><text x="250" y="82">7</text><text x="283" y="82">8</text><text x="317" y="82">9</text>
         </g>
-        <text x="166" y="114" text-anchor="middle" class="t-sm t-b">session.id = "s-42"</text>
+        <text x="166" y="114" text-anchor="middle" class="t-sm t-b">one trace_id &middot; one span per hook</text>
       </svg>
       <ul class="list tight">
-        <li>Every request carries <code>session.id</code> and a <code>sequence</code></li>
-        <li><code>sequence</code> is unique and strictly increasing; it fixes audit order</li>
+        <li>On the wire: <code>timestamp</code> and an optional W3C <code>trace</code>; no session or sequence member</li>
+        <li>Session ids and emission counters are host bookkeeping, kept outside requests and records</li>
         <li>Multi-turn: many input&nbsp;&rarr;&nbsp;output cycles per session</li>
       </ul>
     </div>
@@ -1445,10 +1465,10 @@ body.show-help .help { display: grid; }
   <div class="callout" style="margin-bottom:8px">Concurrent <b>tool execution</b> is independent of parallel <b>verdict composition</b> at a single hook.</div>
   <div class="foot"><span class="area">Appendix · Interception points</span><span>Agent Hooks</span></div>
   <aside class="notes">
-    <p><b>Sessions:</b> every request carries a session id and a sequence number. Sequence numbers are unique and strictly increasing, assigned atomically, so records have a total order even under concurrency.</p>
+    <p><b>Sessions:</b> 0.8 does not put a session id or sequence number on the wire. Each request and record carries a <code>timestamp</code> and, optionally, a W3C <code>trace</code> (trace id plus span id) for correlation. A host that needs a session id or a total order keeps it as its own bookkeeping, for example an envelope around each record. A model call&rsquo;s pre and post can also be paired by the optional <code>request_id</code>.</p>
     <p><b>Parallel tools:</b> the contract is per tool call, not per batch. Different calls may interleave. Interceptors that keep state, like rate limiters, own their own synchronization.</p>
     <p>The timeline illustrates hook order, not a fixed number of emissions per session. A session can contain many turns. A denied pre-tool call prevents execution and therefore has no post-tool emission.</p>
-    <p class="small muted">Spec: &sect;3.1 ordering, &sect;12.2 Parallel tool calls.</p>
+    <p class="small muted">Spec: &sect;3.1 ordering, &sect;4.1 required core (timestamp, trace), &sect;12.2 Parallel tool calls.</p>
   </aside>
 </section>
 
@@ -1611,7 +1631,7 @@ body.show-help .help { display: grid; }
     <div class="col" style="gap:6px; width:610px; flex:none">
       <div class="label">support-agent.hooks.json</div>
 <pre class="code sm">{
-  "spec": "agent-hooks/draft",
+  "spec": "agent-hooks/0.8",
   "id": "support-agent-prod",
   "configuration": {
     "mode": "enforce",
